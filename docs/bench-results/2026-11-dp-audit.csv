@@ -1,0 +1,18 @@
+mechanism,inputs,declared_epsilon,run_epsilon,samples_per_input,comparisons,epsilon_lower,verdict
+randomized_response,"k = 2, c0 against c1",0.5,0.5,1000000,4,0.4945,no violation
+randomized_response,"k = 2, c0 against c1",1.0,1.0,1000000,4,0.9965,no violation
+randomized_response,"k = 2, c0 against c1",2.0,2.0,1000000,4,1.9892,no violation
+randomized_response,"k = 5, c0 against c1",0.5,0.5,1000000,10,0.4920,no violation
+randomized_response,"k = 5, c0 against c1",1.0,1.0,1000000,10,0.9928,no violation
+randomized_response,"k = 5, c0 against c1",1.0,1.25,1000000,10,1.2388,violation
+randomized_response,"k = 5, c0 against c1",2.0,2.0,1000000,10,1.9925,no violation
+randomized_response,"k = 5, outside against c0",1.0,1.0,1000000,10,0.6951,no violation
+randomized_response,"k = 16, c0 against c1",0.5,0.5,1000000,32,0.4782,no violation
+randomized_response,"k = 16, c0 against c1",1.0,1.0,1000000,32,0.9833,no violation
+randomized_response,"k = 16, c0 against c1",2.0,2.0,1000000,32,1.9893,no violation
+dp_laplace,"bounds [0, 10], 0 against 10",0.5,0.5,1000000,4866,0.4889,no violation
+dp_laplace,"bounds [0, 10], 0 against 10",1.0,1.0,1000000,2466,0.9877,no violation
+dp_laplace,"bounds [0, 10], 0 against 10",1.0,1.25,1000000,2466,1.2337,violation
+dp_laplace,"bounds [0, 10], 0 against 10",2.0,2.0,1000000,1266,1.9854,no violation
+"dp_laplace, consistent","bounds [0, 10], 0 against 10",1.0,1.0,1000000,2466,0.9837,no violation
+"dp_laplace, consistent","bounds [0, 10], 0 against 10",1.0,1.25,1000000,2466,1.2397,violation
