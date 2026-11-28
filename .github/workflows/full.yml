@@ -59,3 +59,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Microbenchmarks, short run
         run: cargo bench --locked --bench microbench -- --warm-up-time 1 --measurement-time 3
+
+  privacy-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the release binary
+        run: cargo build --locked --release
+      - name: Audit the ε of the local mechanisms
+        run: python3 scripts/dp_audit.py
