@@ -15,10 +15,16 @@ mysql (from its option files) and sqlite3. Example:
     PGHOST=/var/run/postgresql python3 scripts/client_framing.py
 
 The exit status is 1 when a case leaks.
+
+`--myanon BINARY` compares GhostDump with myanon on the MySQL cases, with
+the table and the rows written as mysqldump writes them (a `CREATE TABLE`
+over several lines, backquoted names, rows without a column list), the only
+layout myanon reads; the unusual comments, quoting and commands stay.
 """
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,6 +33,12 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = "ghostdump_client_case"
 RULES = '[tables.users]\ncolumns = [{ name = "name", strategy = "fixed", value = "MASKED" }]\n'
+MYANON_RULES = "secret = 'client-framing'\n\ntables = {\n  `users` = {\n    `name` = fixed 'MASKED'\n  }\n}\n"
+# As mysqldump 8.0.46 writes the table of the cases.
+MYSQLDUMP_SCHEMA = (
+    "CREATE TABLE `users` (\n  `id` int DEFAULT NULL,\n  `name` varchar(200) DEFAULT NULL\n"
+    ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;\n"
+)
 SCHEMA = {
     "postgres": "CREATE TABLE users (id int, name text);\n",
     "mysql": "CREATE TABLE users (id int, name varchar(200));\n",
@@ -163,6 +175,11 @@ def check(binary, rules, dialect, script):
         script = script.encode()
     secrets = STORED[dialect](script) - {"MASKED"}
     result = run([binary, "--dialect", dialect, "-c", rules], stdin=script)
+    return (secrets, *judge(result, secrets))
+
+
+def judge(result, secrets):
+    """(outcome, leaked secrets, first error line) of a run on a case."""
     output = result.stdout.decode(errors="replace")
     leaked = sorted(secret for secret in secrets if secret in output)
     errors = [line for line in result.stderr.decode(errors="replace").splitlines() if "error" in line]
@@ -172,7 +189,40 @@ def check(binary, rules, dialect, script):
         outcome = "refused"
     else:
         outcome = "masked"
-    return secrets, outcome, leaked, errors[0] if errors else ""
+    return outcome, leaked, errors[0] if errors else ""
+
+
+def mysqldump_layout(body):
+    """`body` with its rows written to `users` as mysqldump writes them."""
+    if isinstance(body, bytes):
+        return re.sub(rb"INSERT INTO users (?:\(id, name\) )?", b"INSERT INTO `users` ", body)
+    return re.sub(r"INSERT INTO users (?:\(id, name\) )?", "INSERT INTO `users` ", body)
+
+
+def compare_myanon(binary, myanon, rules, myanon_rules):
+    """Runs both tools on the MySQL cases in mysqldump's layout."""
+    counts = {"GhostDump": {}, "myanon": {}}
+    for name, dialect, body in CASES:
+        if dialect != "mysql":
+            continue
+        body = mysqldump_layout(body)
+        script = (MYSQLDUMP_SCHEMA.encode() if isinstance(body, bytes) else MYSQLDUMP_SCHEMA) + body
+        if isinstance(script, str):
+            script = script.encode()
+        secrets = stored_mysql(script) - {"MASKED"}
+        outcomes = []
+        for tool, command in (
+            ("GhostDump", [binary, "--dialect", "mysql", "-c", rules]),
+            ("myanon", [myanon, "-f", myanon_rules]),
+        ):
+            outcome, leaked, _ = judge(run(command, stdin=script), secrets)
+            counts[tool][outcome] = counts[tool].get(outcome, 0) + 1
+            outcomes.append(f"{tool} {outcome}" + (f" {leaked}" if leaked else ""))
+        stored = ", ".join(sorted(secrets)) or "-"
+        print(f"{name:40} stored: {stored:28} {'; '.join(outcomes)}")
+    for tool, tally in counts.items():
+        print(f"{tool}: " + ", ".join(f"{n} {outcome}" for outcome, n in sorted(tally.items())))
+    return counts["GhostDump"].get("LEAK", 0)
 
 
 def main():
@@ -181,8 +231,18 @@ def main():
         "--binary", default=str(PROJECT_ROOT / "target" / "release" / "ghostdump")
     )
     parser.add_argument("--dialects", default="postgres,mysql,sqlite")
+    parser.add_argument("--myanon", help="compare with this myanon binary on the MySQL cases")
     args = parser.parse_args()
     wanted = args.dialects.split(",")
+
+    if args.myanon:
+        with tempfile.TemporaryDirectory() as scratch:
+            rules = os.path.join(scratch, "rules.toml")
+            myanon_rules = os.path.join(scratch, "myanon.conf")
+            Path(rules).write_text(RULES)
+            Path(myanon_rules).write_text(MYANON_RULES)
+            leaks = compare_myanon(args.binary, args.myanon, rules, myanon_rules)
+        sys.exit(1 if leaks else 0)
 
     cases = [
         (name, dialect, (SCHEMA[dialect].encode() if isinstance(body, bytes) else SCHEMA[dialect]) + body)

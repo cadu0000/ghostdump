@@ -45,6 +45,23 @@ The other changes: three `\echo` cases that were masked are now refused, as clie
 
 The 26 refusals are 13 client commands (six `\echo` and one `\set` in psql, `.print` in sqlite3, `\g`, `\G`, `\c`, `\d` and `\!` in mysql), the 9 settings above, and four cases refused before as well: `\g` after the rows of an `INSERT` in psql and in mysql (values after the rows), `INSERT ... SET`, and `.print` inside a statement, whose table name cannot be read (sqlite3 itself stores nothing).
 
+## Against myanon
+
+myanon 0.8.8 (commit `4732c80`, built as in [benchmarks](../benchmarks.md#against-myanon)) masks mysqldump output in a stream and reads only the layout mysqldump writes: rows written `INSERT INTO users (id, name) VALUES (...)`, with names not in backquotes, pass in clear with exit status 0. So the 34 MySQL cases are written again as mysqldump writes a table and its rows (`CREATE TABLE` over several lines with names in backquotes, rows without a column list), keeping their comments, quoting and commands, and both tools run on each with a rule on `users.name` (`fixed` in both):
+
+```bash
+python3 scripts/client_framing.py --myanon path/to/myanon
+```
+
+| Tool | Leaks | Masked | Refused |
+| --- | --- | --- | --- |
+| GhostDump | 0 | 21 | 13 |
+| myanon | 7 | 23 | 4 |
+
+* **myanon leaks in 7 cases**: a value after `1--1` in the same row; an `INSERT` inside a version comment (`/*!40000 ... */`); an `INSERT` after a MariaDB comment (`/*M! ... */`) holding a quote; values with introducers (`_utf8mb4'...'`, `N'...'`, `_binary '...'`); names in double quotes under `ANSI_QUOTES`; a comment holding `;` between the table and `VALUES`; and `INSERT ... SET`.
+* **GhostDump refuses 13, and myanon masks 10 of them**: the client commands and changed settings that GhostDump refuses rather than follow (`\g`, `\G`, `\c`, `\!` after a statement, `character_set_client` and `sql_mode` changed through a name, a number, a variable or an expression). Refusing costs runs that myanon completes. myanon refuses 4: `\g` and `\G` ending an `INSERT`, `\d`, and a double-quoted string; GhostDump refuses the first and the third, and masks the others.
+* These are hand-written cases. On the real dumps written by mysqldump, the two tools give the same output ([benchmarks](../benchmarks.md#against-myanon)), and with a rule on a `blob` column, myanon masked the `_binary '...'` value mysqldump wrote for it.
+
 ## Limits
 
 * The cases are written by hand. pg_dump, mysqldump and sqlite3 write none of these forms but the version comments, introducers, comments and the save and restore of settings, so the [real dumps](../roadmap.md) are unchanged by the fixes: 30 of them give the same output before and after.
