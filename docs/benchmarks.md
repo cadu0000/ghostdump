@@ -4,7 +4,7 @@ Two kinds of measurement:
 
 * **Microbenchmarks** (`benches/microbench.rs`, Criterion): throughput of the parser and of the whole engine on in-memory dumps, and the cost per value of each masker.
 * **End-to-end runs** of the CLI over generated dumps (throughput and peak memory).
-* **Controlled runs** of stage 2.8: the noise of the machine, instructions per row, profiles per thread, dumps up to 10^8 rows, real dumps, and a parser that builds an AST.
+* **Controlled runs** of stage 2.8: the noise of the machine, instructions per row, profiles per thread, dumps up to 10^8 rows, real dumps, a parser that builds an AST, and myanon.
 
 ---
 
@@ -348,6 +348,29 @@ Raw results in [bench-results/2026-11-ast.csv](bench-results/2026-11-ast.csv); G
 * **sqlparser rejects statements that the dump tools write**: the `\restrict` and `\unrestrict` meta-commands of pg_dump 16.15 and mysqldump 8.0.46's `/*!40000 ALTER TABLE ... DISABLE KEYS */`. An AST-based masker needs a way around them; this program copies them as they are.
 
 This is one parser, not every AST-based tool; the sizes depend on how a parser represents values.
+
+### Against myanon
+
+myanon 0.8.8 (commit `4732c80` of [ppomes/myanon](https://github.com/ppomes/myanon)), the tool the first paper discusses, masks mysqldump output in a stream. It was built with its defaults (`./autogen.sh && ./configure && make`: gcc 13.3 with `-O2`, flex 2.6.4, bison 3.8.2, its own HMAC-SHA256 rather than OpenSSL's). Both tools read the mysqldump of [real dumps](#real-dumps) on standard input and write to a discarded standard output, in alternation, 10 runs each after one warm-up:
+
+```bash
+python3 scripts/bench_myanon.py --dump mysqldump.sql --data-rows 3000000 --myanon path/to/myanon \
+    --runs 10 --out myanon.csv
+python3 scripts/bench_report.py pairs myanon.csv
+```
+
+Two rule sets: none (myanon's rules file names one table, which the dump does not have, since it needs one) and HMAC-SHA256 of the four keys under one secret: GhostDump's `hmac`, which writes 64 hex digits, and myanon's `texthash 32`, which writes 32 letters. Both outputs keep every row and none of the 6,000,000 keys of the input. Raw runs in [bench-results/2026-11-myanon.csv](bench-results/2026-11-myanon.csv); a negative difference means GhostDump takes less time.
+
+| Format | Rules | Threads | Runs | GhostDump (s) | myanon (s) | Difference, wall [95%] | CV wall | Difference, CPU [95%] | CV CPU |
+|---|---|---|---|---|---|---|---|---|---|
+| MYSQLDUMP | `hmac_keys` | 1 | 10 | 5.52 | 9.48 | -41.8% [-44.5%, -37.1%] | 9.0%, 5.5% | -41.9% [-44.7%, -37.3%] | 8.9%, 5.5% |
+| MYSQLDUMP | `no_rules` | 1 | 10 | 2.62 | 1.93 | +35.8% [+26.5%, +50.1%] | 4.6%, 7.9% | +34.7% [+26.3%, +49.9%] | 4.4%, 7.7% |
+
+* **myanon copies the dump faster: without rules GhostDump takes 36% longer** [27%, 50%]. A copy is where the parser is nearly all of GhostDump's work ([profiles](#where-the-time-goes)).
+* **With HMAC on the keys, GhostDump takes 42% less time** [37%, 45%], while it writes 556 MB to myanon's 364 MB.
+* **myanon peaks at 3.2–3.3 MiB, GhostDump at 4.4–4.6 MiB**, one thread each.
+* With the same rules, the two tools give the same output, byte for byte, on the 14 mysqldump dumps against which every change of stage 1 was checked ([scope of the verification](limitations.md#scope-of-the-verification); the dumps are not in the repository), once myanon's rules name tables and columns with the case the dump uses. Written `fullname` for MySQL's column `FullName`, which MySQL takes as the same name, myanon warns that the field is not in the dump and copies it in clear; GhostDump masks it.
+* myanon reads the layout mysqldump writes and nothing else: the same rows written `INSERT INTO users (id, name) VALUES (...)`, with names not in backquotes, pass in clear with exit status 0, and a `CREATE TABLE` on one line stops it with a parse error. [Client framing](experiments/client-framing.md#against-myanon) compares the two on unusual comments, quoting and commands.
 
 ### Size of the dump
 
