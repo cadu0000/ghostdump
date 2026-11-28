@@ -121,13 +121,7 @@ def read_thread_cpu(pid):
 
 
 def run_once(binary, config, dump, threads=None, flags=()):
-    """Runs the CLI once with extra `flags`; returns the measures of the run.
-
-    The peak is VmHWM, which belongs to the program after exec. The
-    maximum RSS in the rusage of os.wait4 would also count the memory the
-    child inherited from this Python process before exec; its other
-    fields are kept.
-    """
+    """Runs the CLI once with extra `flags`; returns the measures of the run."""
     command = [str(binary), "-i", str(dump), "-o", os.devnull]
     if config is not None:
         command += ["-c", str(config)]
@@ -135,12 +129,25 @@ def run_once(binary, config, dump, threads=None, flags=()):
         command += ["--threads", str(threads)]
     command += flags
     env = dict(os.environ, GHOSTDUMP_SECRET=SECRET, GHOSTDUMP_LOG="error")
+    return measure(command, env)
+
+
+def measure(command, env, stdin=None):
+    """Runs `command`, with the file `stdin` as its standard input if given
+    and its standard output discarded; returns the measures of the run.
+
+    The peak is VmHWM, which belongs to the program after exec. The
+    maximum RSS in the rusage of os.wait4 would also count the memory the
+    child inherited from this Python process before exec; its other
+    fields are kept.
+    """
     # A file, not a pipe: a build that logs one line per value would fill a
     # pipe and block before exiting.
     errors = tempfile.TemporaryFile()
+    source = open(stdin, "rb") if stdin else subprocess.DEVNULL
     start = time.perf_counter()
     process = subprocess.Popen(
-        command, env=env, stdout=subprocess.DEVNULL, stderr=errors
+        command, env=env, stdin=source, stdout=subprocess.DEVNULL, stderr=errors
     )
     peak = 0
     reader_ticks = 0
@@ -156,6 +163,8 @@ def run_once(binary, config, dump, threads=None, flags=()):
             break
         time.sleep(0.002)
     seconds = time.perf_counter() - start
+    if stdin:
+        source.close()
     errors.seek(0)
     stderr = errors.read()[-4000:].decode(errors="replace")
     errors.close()
