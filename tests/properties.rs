@@ -9,7 +9,7 @@ use std::io;
 
 use proptest::prelude::*;
 
-use ghostdump::engine::config::{CompiledConfig, Config};
+use ghostdump::engine::config::{CompiledConfig, Config, TableGuarantees};
 use ghostdump::engine::{AnonymizerEngine, RunOptions};
 use ghostdump::parser::{Remainder, SqlDialect, SqlEvent, SqlParser};
 
@@ -107,6 +107,63 @@ fn reassemble(dialect: SqlDialect, input: &[u8]) -> (Vec<u8>, Remainder) {
         }
     }
     (out, parser.finish())
+}
+
+/// A rule of the privacy-summary property, with the parameters it is
+/// written with.
+#[derive(Debug, Clone)]
+enum Rule {
+    Hmac,
+    Fixed,
+    Nullify,
+    FakeName,
+    /// ε in hundredths, the lower bound, the width of the bounds, the scale,
+    /// and whether the noise is consistent.
+    Laplace(u32, i32, u32, u32, bool),
+    /// ε in hundredths and the number of categories.
+    RandomizedResponse(u32, usize),
+}
+
+impl Rule {
+    fn toml(&self, column: &str) -> String {
+        match *self {
+            Rule::Hmac => format!(r#"{{ name = "{column}", strategy = "hmac" }}"#),
+            Rule::Fixed => format!(r#"{{ name = "{column}", strategy = "fixed", value = "x" }}"#),
+            Rule::Nullify => format!(r#"{{ name = "{column}", strategy = "nullify" }}"#),
+            Rule::FakeName => format!(r#"{{ name = "{column}", strategy = "faker_name" }}"#),
+            Rule::Laplace(epsilon, lo, width, scale, consistent) => format!(
+                r#"{{ name = "{column}", strategy = "dp_laplace", epsilon = {}, bounds = [{lo}.0, {}.0], scale = {scale}, consistent = {consistent} }}"#,
+                f64::from(epsilon) / 100.0,
+                i64::from(lo) + i64::from(width),
+            ),
+            Rule::RandomizedResponse(epsilon, k) => {
+                let categories: Vec<String> = (0..k).map(|i| format!(r#""v{i}""#)).collect();
+                format!(
+                    r#"{{ name = "{column}", strategy = "randomized_response", epsilon = {}, categories = [{}] }}"#,
+                    f64::from(epsilon) / 100.0,
+                    categories.join(", ")
+                )
+            }
+        }
+    }
+}
+
+fn rule() -> impl Strategy<Value = Rule> {
+    prop_oneof![
+        Just(Rule::Hmac),
+        Just(Rule::Fixed),
+        Just(Rule::Nullify),
+        Just(Rule::FakeName),
+        (
+            1u32..=1000,
+            -1000i32..1000,
+            1u32..1_000_000,
+            0u32..=4,
+            any::<bool>()
+        )
+            .prop_map(|(e, lo, w, s, c)| Rule::Laplace(e, lo, w, s, c)),
+        (1u32..=1000, 2usize..20).prop_map(|(e, k)| Rule::RandomizedResponse(e, k)),
+    ]
 }
 
 fn engine(rules: &str) -> AnonymizerEngine {
@@ -244,6 +301,64 @@ proptest! {
             let cut = |row: &[u8]| row[..row.iter().rposition(|&c| c == b',').unwrap()].to_vec();
             prop_assert_eq!(cut(old), cut(new));
             prop_assert!(new.ends_with(b", 'x')"));
+        }
+    }
+
+    /// The privacy summary composes the rules of each table: every column
+    /// is listed once, under its guarantee; randomized response spends its
+    /// ε; the exact Laplace sampler spends Δ/t, at most ε and at least
+    /// ε·Δu/(Δu + ε) for a width of Δu units of the scale, since its
+    /// parameter t is Δu/ε rounded up; and a row spends the sum, no more
+    /// than the sum of the configured ε.
+    #[test]
+    fn privacy_summary_composes_the_rules(
+        tables in prop::collection::vec(prop::collection::vec(rule(), 1..6), 1..4),
+    ) {
+        let rules: String = tables
+            .iter()
+            .enumerate()
+            .map(|(t, columns)| {
+                let listed: Vec<String> =
+                    columns.iter().enumerate().map(|(c, rule)| rule.toml(&format!("c{c}"))).collect();
+                format!("[tables.t{t}]\ncolumns = [\n    {},\n]\n\n", listed.join(",\n    "))
+            })
+            .collect();
+        let config = toml::from_str::<Config>(&rules).unwrap().compile().unwrap();
+        let summary = config.guarantees();
+        prop_assert_eq!(summary.len(), tables.len());
+
+        for (t, columns) in tables.iter().enumerate() {
+            let table: &TableGuarantees = summary.iter().find(|g| g.table == format!("t{t}")).unwrap();
+            let listed = table.ldp.len() + table.input_independent.len() + table.pseudonymized.len();
+            prop_assert_eq!(listed, columns.len());
+            let mut configured_sum = 0.0;
+            for (c, rule) in columns.iter().enumerate() {
+                let name = format!("c{c}");
+                let ldp = table.ldp.iter().find(|(n, _)| *n == name).map(|(_, e)| *e);
+                match *rule {
+                    Rule::Hmac => prop_assert!(table.pseudonymized.contains(&name)),
+                    Rule::Fixed | Rule::Nullify | Rule::FakeName => {
+                        prop_assert!(table.input_independent.contains(&name))
+                    }
+                    Rule::RandomizedResponse(epsilon, _) => {
+                        let configured = f64::from(epsilon) / 100.0;
+                        configured_sum += configured;
+                        prop_assert_eq!(ldp, Some(configured));
+                    }
+                    Rule::Laplace(epsilon, _, width, scale, _) => {
+                        let configured = f64::from(epsilon) / 100.0;
+                        configured_sum += configured;
+                        let spent = ldp.unwrap();
+                        let units = f64::from(width) * 10f64.powi(scale as i32);
+                        prop_assert!(spent <= configured * (1.0 + 1e-12), "{spent} > {configured}");
+                        let floor = configured * units / (units + configured);
+                        prop_assert!(spent >= floor * (1.0 - 1e-12), "{spent} < {floor}");
+                    }
+                }
+            }
+            let row: f64 = table.ldp.iter().map(|(_, e)| e).sum();
+            prop_assert_eq!(table.epsilon_per_row(), row);
+            prop_assert!(row <= configured_sum * (1.0 + 1e-12));
         }
     }
 }
