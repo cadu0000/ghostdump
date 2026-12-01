@@ -67,6 +67,11 @@ impl RandomizedResponse {
         self.epsilon
     }
 
+    /// The declared categories, in the order of the rule.
+    pub fn categories(&self) -> &[String] {
+        &self.categories
+    }
+
     /// The number k of declared categories.
     pub fn category_count(&self) -> usize {
         self.categories.len()

@@ -166,6 +166,38 @@ impl LaplaceMechanism {
         }
     }
 
+    /// How the noise was added, in units of 10^-scale: what
+    /// `ghostdump estimate` needs to undo it.
+    pub fn noise_model(&self) -> NoiseModel {
+        let (lo, hi, unit, noise) = match &self.sampler {
+            Sampler::F64 { noise_scale } => {
+                let unit = 10f64.powi(i32::try_from(self.decimals).unwrap_or(i32::MAX));
+                (
+                    (self.lo * unit).round() as i64,
+                    (self.hi * unit).round() as i64,
+                    unit,
+                    Noise::Continuous {
+                        scale: noise_scale * unit,
+                    },
+                )
+            }
+            Sampler::Exact(domain) => (
+                domain.lo,
+                domain.hi,
+                domain.unit as f64,
+                Noise::Discrete { t: domain.t },
+            ),
+        };
+        NoiseModel {
+            lo,
+            hi,
+            unit,
+            noise,
+            clamp_output: self.clamp_output,
+            consistent: self.is_consistent(),
+        }
+    }
+
     /// The width of the bounds, hi − lo: the sensitivity of a value.
     pub fn width(&self) -> f64 {
         self.hi - self.lo
@@ -365,6 +397,81 @@ pub(crate) fn exact_fraction(value: f64) -> Option<(u128, u128)> {
         return None;
     }
     Some((num, 1u128 << shift))
+}
+
+/// How a `dp_laplace` column was masked, in units of 10^-scale: a value is
+/// clamped to [lo, hi], gets noise, and is clamped again when
+/// `clamp_output` is set.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NoiseModel {
+    /// The lower bound, in units.
+    pub lo: i64,
+    /// The upper bound, in units.
+    pub hi: i64,
+    /// Units per unit of the column: 10^scale.
+    pub unit: f64,
+    /// The distribution of the noise, in units.
+    pub noise: Noise,
+    /// Whether the noisy value was clamped to the bounds.
+    pub clamp_output: bool,
+    /// Whether equal values got equal noise (consistent noise).
+    pub consistent: bool,
+}
+
+/// The noise of a `dp_laplace` column, in units.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Noise {
+    /// Discrete Laplace with parameter t: P(Z = z) ∝ e^(−|z|/t).
+    Discrete {
+        /// The parameter t.
+        t: u64,
+    },
+    /// Continuous Laplace of this scale, rounded to whole units with the
+    /// value (the `f64` sampler).
+    Continuous {
+        /// The scale b, in units.
+        scale: f64,
+    },
+}
+
+impl Noise {
+    /// P(noise <= z) for a whole number of units z: the probability that
+    /// the written value is at most x + z for a value x.
+    pub fn cdf(&self, z: i64) -> f64 {
+        match *self {
+            Noise::Discrete { t } => {
+                // r = e^(−1/t); P(Z <= z) = 1 − r^(z+1)/(1 + r) for z >= 0,
+                // and r^(−z)/(1 + r) below.
+                let r = (-1.0 / t as f64).exp();
+                if z >= 0 {
+                    1.0 - (-((z as f64) + 1.0) / t as f64).exp() / (1.0 + r)
+                } else {
+                    (z as f64 / t as f64).exp() / (1.0 + r)
+                }
+            }
+            Noise::Continuous { scale } => {
+                // The value is rounded with the noise: written <= x + z when
+                // the noise is below z + 0.5.
+                let x = z as f64 + 0.5;
+                if x < 0.0 {
+                    0.5 * (x / scale).exp()
+                } else {
+                    1.0 - 0.5 * (-x / scale).exp()
+                }
+            }
+        }
+    }
+
+    /// The variance of the noise, in units².
+    pub fn variance(&self) -> f64 {
+        match *self {
+            Noise::Discrete { t } => {
+                let one_minus_r = -(-1.0 / t as f64).exp_m1();
+                2.0 * (1.0 - one_minus_r) / (one_minus_r * one_minus_r)
+            }
+            Noise::Continuous { scale } => 2.0 * scale * scale,
+        }
+    }
 }
 
 /// The integer domain of an exact `dp_laplace` column: values in units of
