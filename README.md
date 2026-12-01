@@ -166,7 +166,7 @@ Table and column names are matched without regard to case, also for letters outs
 
 A rule that matches no table or column of the input is reported in a warning at the end of the run, because a misspelt name leaves its column unmasked. `--strict` turns the warning into an error (the output has been written by then).
 
-Rules are checked before any data is read: a rule with a missing or invalid parameter stops GhostDump with a message that names the table and column. Then GhostDump prints, on stderr, what the rules guarantee for each table: the ε a row spends over its `dp_laplace` columns, and which columns are 0-LDP or only pseudonymized.
+Rules are checked before any data is read: a rule with a missing or invalid parameter stops GhostDump with a message that names the table and column. Then GhostDump prints, on stderr, what the rules guarantee for each table: the ε a row spends over its `dp_laplace` and `randomized_response` columns, and which columns are 0-LDP or only pseudonymized. For each of those ε-LDP columns it also prints what the rule leaves of a value, the standard deviation of the noise or the probability of keeping the category, and warns when single values are mostly noise: Laplace noise wider than the bounds (ε < √2), or randomized response that keeps less than half of the values (ε < ln(k − 1)). See [choosing ε per column](docs/experiments/utility.md#choosing-ε-per-column).
 
 #### `dp_laplace`
 
