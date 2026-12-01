@@ -8,6 +8,7 @@ pub mod estimate;
 pub mod laplace;
 pub mod mask;
 pub mod observe;
+pub mod persons;
 mod settings;
 pub(crate) mod sink;
 pub(crate) mod strategy;
