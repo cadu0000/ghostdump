@@ -259,7 +259,7 @@ python3 scripts/utility_checks.py em-iterations --adult-dir adult/
 | 1 | 0.4161 | 0.3298 | 0.2048 | 0.0885 | 0.1702 |
 | 5 | 0.0825 | 0.0655 | 0.0613 | 0.0964 | 0.1997 |
 
-The best number of iterations differs with ε and is found here with the truth, so it cannot be used as the estimator's rule; the tables above keep the rule of the first version.
+The best number of iterations differs with ε and is found here with the truth, so it cannot be used as the estimator's rule; the tables above keep the rule of the first version. `ghostdump estimate` chooses it without the truth: see [estimates shipped with the tool](#estimates-shipped-with-the-tool).
 
 ## Categorical columns
 
@@ -409,7 +409,7 @@ The pairs `sex` × `education` (32 cells) and `race` × `workclass` (45) lie bet
 
 1. **Means survive; other queries do not, for the SQL analyst.** Straight SQL on the masked dump gives the mean of `salary` within 2.1% at 10⁵ rows or more and ε ≥ 0.5 with a priori or DP bounds, and the means of Adult's columns within 1% from ε = 2 on. Everything else is noise until ε is large. On Adult and on `salary` from 10⁵ rows, at ε = 1, range counts are 75–99% off, the 90th percentile 145–270% (860% with the true range of `salary`), and the histogram distance 0.63–0.87; at ε = 10, still 11–93%, 5–61% and 0.10–0.42. That bias does not shrink with n.
 2. **Post-processing recovers quantiles and smooth histograms.** Deconvolving the noise, which costs no privacy, brings the 90th percentile of `salary` to 3.1% and its histogram distance to 0.095 (`a_priori`, ε = 1, n = 10⁶), and the 90th percentile of `age` and `hours_per_week` to 3–5% at ε = 1. On `salary` its error falls with ε, from a histogram distance of 0.32 at ε = 0.1 to 0.047 at ε = 10, and with n.
-3. **It does not recover a spike, and as configured it overfits.** On `hours_per_week`, where 40 holds 47% of the records, the count of that value stays 92% off at ε = 1 and 44% at ε = 10 with the a priori bounds, and the histogram distance is 0.36 at ε = 1. On `age`, its range and histogram errors stop falling from ε = 0.5 on, because EM runs past its best number of iterations. Smooth synthetic data hid both.
+3. **It does not recover a spike, and as configured it overfits.** On `hours_per_week`, where 40 holds 47% of the records, the count of that value stays 92% off at ε = 1 and 44% at ε = 10 with the a priori bounds, and the histogram distance is 0.36 at ε = 1. On `age`, its range and histogram errors stop falling from ε = 0.5 on, because EM runs past its best number of iterations. Smooth synthetic data hid both. `ghostdump estimate` stops EM by cross-validation, and its errors on `age` fall with ε from ε = 1 on (histogram distance 0.038 at ε = 10), at the price of a spike recovered less well and of more error below ε = 1 ([estimates shipped with the tool](#estimates-shipped-with-the-tool)).
 4. **δ3: with a priori bounds that clamp, the bias sets a floor.** The bounds [0, 10000] clamp 3.4% of the salaries, which biases the mean by about −1.8% at n = 10⁶ (−1.5% to −2.1% across ε and analysts, from ε = 0.1 to 10), in the local and the central model alike. More data or more ε do not remove it; data-informed bounds leave −0.4% to −0.8% from ε = 0.5 on. On Adult, the bounds [0, 100] clamp nothing, and the mean error of every arm stays within 1.5% from ε = 0.5 on.
 5. **DP bounds need data.** At 10⁴ rows the 10% share of ε does not find the quantiles: the upper bound of `salary` landed anywhere from 13,200 to 92,600 at ε = 1, and the SQL mean is −7.7% ± 15.4%. From 10⁵ rows on, at ε = 1, `dp_bounds` read through the estimator gives the lowest errors of the local arms on the range count, the 90th percentile and the histogram of `salary`; at other ε the a priori bounds sometimes do better (the 10% range at ε = 0.5 and n = 10⁶: 10.9% against 19.8%).
 6. **The true range is not the best bound.** `oracle` has no clamping bias, but the true maximum of `salary` is far out (43,161 against a 99th percentile near 12,800), so its noise is wider. At ε = 1 and n = 10⁶ its estimator misses the 10% range by 38% where `dp_bounds` misses it by 4.5%, and at ε = 0.1 EM cannot undo noise of scale 428,000 at all (mean +50.6%). Choosing bounds is a bias–variance trade-off (Amin et al., 2019), and quantiles beat the extremes; the gap closes at ε ≥ 5.
@@ -432,11 +432,84 @@ warning: the noise of `users.salary` (standard deviation 141421.36) is wider tha
 utility: `users.status`: the true category is kept with probability 0.5761, each other one written with 0.2119; the share of a category is estimated without bias by (observed share − 0.2119) / 0.3642
 ```
 
+## Estimates shipped with the tool
+
+Stage 2.5. `ghostdump estimate` reads a masked dump with the rules it was masked with and writes, as CSV on stdout, what the noise hides: for each `randomized_response` column the observed and the corrected share of each category, with its standard error; for each `dp_laplace` column the mean and the variance with their standard errors, the 10th to 90th percentiles, and the deconvolved distribution over at most 100 bins of the bounds (`--bins`). It costs no privacy: it reads only the masked dump.
+
+```bash
+ghostdump estimate -c rules.toml -i masked.sql > estimates.csv
+```
+
+```
+table,column,statistic,estimate,standard_error
+users,status,observed_share:ACTIVE,0.466805,
+users,status,share:ACTIVE,0.6998372030810814,0.001369935956388019
+users,salary,mean,4551.306184942735,29.14830411718645
+users,salary,p90,7641.784602238562,
+users,salary,"bin:[-0.005, 199.995)",0.005998433258703065,
+```
+
+**How.** The dump is read once, through the same parser and refusals as a run. A `randomized_response` column keeps one counter per category, corrected by (observed − q)/(p − q). A `dp_laplace` column keeps the running mean and central moments (Pébay, 2008) and the counts of the noisy values in at most 200 cells: memory depends on the rules, not on the rows. The mean is that of the noisy values, unbiased with its standard error; its variance is the observed variance less the variance of the noise. When `clamp_output` clamps the noisy values, the mean and variance come from the deconvolved distribution instead, without a standard error. The distribution is deconvolved by EM over bins of the bounds, with the exact noise of the rule (discrete Laplace for the default sampler).
+
+**When to stop EM.** EM run to convergence fits the sampling noise of the counts, as the section on Adult shows. The rows are split in two halves as they are read, by a hash of the row's index, so that rows in any order split into two samples of the same distribution; EM fits each half and is scored by the likelihood of the other. The held-out likelihood keeps creeping up long after the estimate stops improving, by less than its own sampling error, so the estimator keeps the fewest iterations whose held-out likelihood is within one standard error of the best, the one-standard-error rule of cross-validation (Hastie, Tibshirani and Friedman, 2009, §7.10), and runs that many on all the rows. The iteration of the best held-out likelihood, which we tried first and did not keep, landed after a few hundred iterations in some runs and at the cap of 10,000 in others of the same ε, and the latter overfit.
+
+**On Adult.** The `a_priori` arm of the Adult evaluation, with the same rules and seeds, read by `ghostdump estimate` and scored by the queries of `utility_eval.py`. The script checks that the naive answers equal those recorded in stage 2.1, so the masked dumps are the same, and compares with the estimator of stage 2.1 on them.
+
+```bash
+cargo build --release
+python3 scripts/estimate_eval.py --adult-dir adult/ --baseline docs/bench-results/2026-11-adult.csv \
+    --out docs/bench-results/2026-12-estimate.csv
+python3 scripts/estimate_eval.py --summarize docs/bench-results/2026-12-estimate.csv \
+    --baseline docs/bench-results/2026-11-adult.csv
+```
+
+Raw results: [2026-12-estimate.csv](../bench-results/2026-12-estimate.csv). Mean over 10 repetitions ± standard deviation:
+
+| Query | Estimator | ε = 0.1 | ε = 0.5 | ε = 1 | ε = 2 | ε = 5 | ε = 10 |
+|---|---|---|---|---|---|---|---|
+| `age`, histogram distance | stage 2.1 | 0.435 ± 0.011 | 0.147 ± 0.053 | 0.126 ± 0.027 | 0.143 ± 0.045 | 0.160 ± 0.042 | 0.131 ± 0.036 |
+| | `ghostdump estimate` | 0.459 ± 0.010 | 0.240 ± 0.108 | 0.114 ± 0.026 | 0.101 ± 0.018 | 0.087 ± 0.068 | 0.038 ± 0.006 |
+| `age`, 2% range | stage 2.1 | 57.7% ± 1.5% | 14.1% ± 11.5% | 19.9% ± 12.4% | 23.9% ± 12.5% | 39.5% ± 24.9% | 55.4% ± 54.2% |
+| | `ghostdump estimate` | 61.0% ± 1.2% | 34.0% ± 15.6% | 7.0% ± 6.4% | 8.7% ± 7.2% | 20.1% ± 30.7% | 2.7% ± 3.0% |
+| `age`, 90th percentile | stage 2.1 | 39.8% ± 8.1% | 6.9% ± 5.7% | 4.1% ± 2.4% | 3.4% ± 2.4% | 2.6% ± 1.5% | 1.6% ± 1.2% |
+| | `ghostdump estimate` | 52.5% ± 2.6% | 18.4% ± 12.7% | 3.9% ± 3.6% | 1.4% ± 0.7% | 1.1% ± 0.6% | 0.5% ± 0.4% |
+| `hours_per_week`, histogram distance | stage 2.1 | 0.522 ± 0.013 | 0.372 ± 0.010 | 0.360 ± 0.015 | 0.322 ± 0.035 | 0.304 ± 0.035 | 0.156 ± 0.050 |
+| | `ghostdump estimate` | 0.523 ± 0.001 | 0.390 ± 0.019 | 0.362 ± 0.015 | 0.343 ± 0.006 | 0.305 ± 0.019 | 0.234 ± 0.023 |
+| `hours_per_week`, count of 40 | stage 2.1 | 97.7% ± 0.1% | 94.5% ± 0.4% | 91.7% ± 1.1% | 88.5% ± 2.9% | 80.2% ± 5.2% | 43.6% ± 10.9% |
+| | `ghostdump estimate` | 97.9% ± 0.0% | 95.1% ± 0.9% | 93.9% ± 0.9% | 92.3% ± 0.3% | 87.3% ± 1.8% | 75.4% ± 9.3% |
+
+Median EM iterations chosen: 51, 2,351, 1,022, 276, 132 and 66 on `age`, from ε = 0.1 to 10; 0, 3,172, 1,046, 338, 292 and 346 on `hours_per_week`. Of the 120 runs, 5 reached the cap of 10,000.
+
+* **The overfitting of `age` is gone from ε = 1 on.** Its errors now fall as ε grows: the histogram distance from 0.114 at ε = 1 to 0.038 at ε = 10, where the rule of stage 2.1 stayed between 0.13 and 0.16, and the 2% range is 2.7% off at ε = 10 against 55.4%. One run of ten at ε = 5 still went to the cap, and missed the 2% range by 93%: the rule chooses without the truth, and does not always choose well.
+* **Below ε = 1, it stops too early.** At ε = 0.5 the noise has a standard deviation near 280 on bounds 100 wide; the held-out likelihood gains less than its error over thousands of iterations that still improve the estimate, and the distance of `age` is 0.240 against 0.147. At ε = 0.1, where the noise is 14 times wider than the bounds, neither estimator recovers more than the mean.
+* **It recovers a spike less well.** On `hours_per_week`, the count of 40 is 75% off at ε = 10 against 44% for the rule of stage 2.1, which ran EM longer. A spike is what the extra iterations sharpen, and what the one-standard-error rule, which prefers fewer, gives up.
+* **The mean is the noisy mean**, unbiased with its standard error, and so equal to that of SQL; the deconvolved mean of stage 2.1 had less error (0.9% against 1.7% at ε = 1 on `age`), because the bounds constrain it. The deconvolved distribution is in the output for those who want it.
+
+**Cost.** On the pg_dump output of 3,000,000 rows of the [real dumps](../benchmarks.md#real-dumps), masked at ε = 1 with the rules below, `estimate` took 4.7 s with a peak of 5.1 MiB (three runs, 4.67 to 4.82 s), against 4.5 s and 5.1 MiB to mask it. The shares of `status` came within 0.002 of the true 70%, 20% and 10%, and the mean of `salary`, clamped to its bounds, within 7 of the true 4,558 (standard error 29).
+
+```toml
+[tables.users]
+columns = [
+  { name = "status", strategy = "randomized_response", epsilon = 1.0, categories = ["ACTIVE", "PENDING", "INACTIVE"] },
+  { name = "salary", strategy = "dp_laplace", epsilon = 1.0, bounds = [0.0, 20000.0], scale = 2 },
+]
+[tables.orders]
+columns = [
+  { name = "amount", strategy = "dp_laplace", epsilon = 1.0, bounds = [0.0, 5000.0], scale = 2 },
+]
+```
+
+```bash
+ghostdump -c rules.toml -i pg_dump.sql -o masked.sql
+/usr/bin/time -f "%es %MKB" ghostdump estimate -c rules.toml -i masked.sql > estimates.csv
+```
+
 ## Limitations
 
 * Stages 2.1 and 2.2 measure single columns and pairs of one table. Relations between tables (joins on `hmac` keys) are not measured: `hmac` keeps equal values equal, so joins keep their cardinality, but that is a property of the strategy, not a result of this evaluation.
 * Adult is one real dataset: 48,842 records from 1994, with two numeric columns, one weak numeric correlation and one strong categorical dependence. Its numbers are whole and its `hours_per_week` has a spike at 40, which the synthetic `salary` has not; other data will behave otherwise.
-* The numeric estimator is a plain EM deconvolution without regularization, stopped when the estimate moves by less than 10⁻⁵ or after 5,000 iterations. On Adult that rule overfits (see above); a stopping rule chosen without the truth, or a regularized estimator, is left to stage 2.5.
+* The numeric estimator of stages 2.1 and 2.2 is a plain EM deconvolution without regularization, stopped when the estimate moves by less than 10⁻⁵ or after 5,000 iterations. On Adult that rule overfits (see above). `ghostdump estimate` stops it by cross-validation, which fixes `age` from ε = 1 on but not below, and recovers the spike of `hours_per_week` less well; no regularized estimator was tried.
+* `ghostdump estimate` was measured on Adult's two numeric columns, on one synthetic dump of 3,000,000 rows, and through its tests; other distributions may need more iterations than the one-standard-error rule allows, or fewer.
 * The central comparator gives each query the full ε; a fair comparison of a whole release would split ε across queries, which would raise the central errors.
 * No synthetic-data comparator (MST, AIM) was run (stage 2.4).
 
@@ -445,5 +518,7 @@ utility: `users.status`: the true category is kept with probability 0.5761, each
 * Amin, K.; Kulesza, A.; Muñoz Medina, A.; Vassilvitskii, S. (2019). Bounding user contributions: a bias-variance trade-off in differential privacy. *ICML*.
 * Becker, B.; Kohavi, R. (1996). Adult [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5XW20.
 * Duchi, J.; Jordan, M.; Wainwright, M. (2018). Minimax optimal procedures for locally private estimation. *JASA*.
+* Hastie, T.; Tibshirani, R.; Friedman, J. (2009). *The Elements of Statistical Learning*, 2nd ed., §7.10 (cross-validation and the one-standard-error rule). Springer.
 * Hay, M. et al. (2016). Principled evaluation of differentially private algorithms using DPBench. *SIGMOD*.
+* Pébay, P. (2008). Formulas for robust, one-pass parallel computation of covariances and arbitrary-order statistical moments. Sandia report SAND2008-6212. https://www.osti.gov/biblio/1028931.
 * Wang, T.; Blocki, J.; Li, N.; Jha, S. (2017). Optimizing locally differentially private protocols. arXiv:1705.04421.

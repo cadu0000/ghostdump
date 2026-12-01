@@ -4,6 +4,7 @@
 pub(crate) mod categorical;
 pub(crate) mod columns;
 pub mod config;
+pub mod estimate;
 pub mod laplace;
 pub mod mask;
 mod settings;
@@ -281,6 +282,19 @@ impl AnonymizerEngine {
             let sink = ParallelSink::start(scope, options.threads, writer, rng, context);
             self.run(input, sink, options)
         })
+    }
+
+    /// Reads a masked dump and counts the values of its ε-LDP columns in
+    /// `observations`, in one pass; nothing is written. A dump that a
+    /// masking run would refuse is refused here too.
+    pub fn observe_dump(
+        &self,
+        input: impl Read,
+        options: &RunOptions,
+        observations: &mut estimate::Observations,
+    ) -> io::Result<RunReport> {
+        let sink = estimate::EstimateSink::new(options.dialect, observations);
+        self.run(input, sink, options)
     }
 
     /// Parses the input and sends every byte and row to `sink`.
