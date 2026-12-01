@@ -1024,3 +1024,49 @@ fn rules_with_a_schema_follow_mysql_use() {
     );
     assert!(!String::from_utf8_lossy(&refused.stdout).contains("Ana Secret"));
 }
+
+/// The 30 real dumps of `tests/corpus/real`, written by pg_dump, mysqldump
+/// and sqlite3, give the output recorded in `tests/corpus/expected`, byte for
+/// byte; the data-only sqlite3 dump, whose rows name no columns, is refused.
+#[test]
+fn real_dumps_give_their_recorded_output() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus");
+    let rules = corpus.join("rules.toml");
+    let mut dumps: Vec<PathBuf> = fs::read_dir(corpus.join("real"))
+        .expect("the corpus is readable")
+        .map(|entry| entry.expect("an entry of the corpus").path())
+        .collect();
+    dumps.sort();
+    assert_eq!(dumps.len(), 30);
+
+    for dump in &dumps {
+        let name = dump
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .expect("a UTF-8 file name");
+        let dialect = match name.get(..2) {
+            Some("my") => "mysql",
+            Some("pg") => "postgres",
+            Some("sq") => "sqlite",
+            _ => panic!("{name}: the name gives no dialect"),
+        };
+        let input = fs::read(dump).expect("the dump is readable");
+        let output = run(&["--dialect", dialect, "-c", path(&rules)], None, &input);
+        let expected = corpus.join("expected").join(format!("{name}.sql"));
+        if expected.exists() {
+            assert!(output.status.success(), "{name}: {}", stderr(&output));
+            assert!(
+                output.stdout == fs::read(&expected).expect("the expected output is readable"),
+                "{name}: the output differs from {}",
+                expected.display()
+            );
+        } else {
+            assert_eq!(
+                output.status.code(),
+                Some(65),
+                "{name}: {}",
+                stderr(&output)
+            );
+        }
+    }
+}
