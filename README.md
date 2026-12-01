@@ -178,7 +178,7 @@ The noise is drawn by an exact sampler on integers (`mechanism = "exact"`, the d
 
 #### `randomized_response`
 
-For categorical columns, `{ name = "status", strategy = "randomized_response", epsilon = 1.0, categories = ["ACTIVE", "PENDING", "INACTIVE"] }` keeps the true category with probability e^ε/(e^ε + k − 1) and otherwise writes another declared category, so each value is ε-differentially private on its own. Values outside the categories are replaced by a uniformly random category and counted in a warning. Unlike `random_choice`, which erases the distribution, the share of each category can be estimated without bias from the masked dump with (observed − q)/(p − q), where q = 1/(e^ε + k − 1); see [docs/experiments/utility.md](docs/experiments/utility.md). Sampling uses integer arithmetic only.
+For categorical columns, `{ name = "status", strategy = "randomized_response", epsilon = 1.0, categories = ["ACTIVE", "PENDING", "INACTIVE"] }` keeps the true category with probability e^ε/(e^ε + k − 1) and otherwise writes another declared category, so each value is ε-differentially private on its own. Values outside the categories are replaced by a uniformly random category and counted in a warning. Unlike `random_choice`, which erases the distribution, the share of each category can be estimated without bias from the masked dump with (observed − q)/(p − q), where q = 1/(e^ε + k − 1), which `ghostdump estimate` computes; see [docs/experiments/utility.md](docs/experiments/utility.md). Sampling uses integer arithmetic only.
 
 ### 2. The Cryptographic Secret
 
@@ -237,6 +237,14 @@ ghostdump check -c rules.toml -i production_db.sql
 ```
 
 A rules file written by `init` passes `check` on its dump: checked on 30 real dumps of the three dialects.
+
+### Estimating from a masked dump
+
+`estimate` reads a masked dump with the rules it was masked with, and writes as CSV what the noise of the ε-LDP rules hides: the share of each category of a `randomized_response` column, corrected; the mean, variance, quantiles and distribution of a `dp_laplace` column, deconvolved. Standard errors come with the shares, the mean and the variance. It reads only the masked dump, so it costs no privacy. How well it recovers each statistic, by ε, is in [estimates shipped with the tool](docs/experiments/utility.md#estimates-shipped-with-the-tool).
+
+```bash
+ghostdump estimate -c rules.toml -i dev_db_anon.sql > estimates.csv
+```
 
 ### Unix Pipeline (Zero extra disk usage)
 
@@ -323,7 +331,7 @@ For reproducible experiments, the hidden `--seed <N>` option fixes every random 
 | --- | --- |
 | [docs/guarantees.md](docs/guarantees.md) | What each strategy protects, under which conditions, and the propositions behind it |
 | [docs/limitations.md](docs/limitations.md) | What GhostDump does not do, or does only under conditions, with the evidence for each |
-| [docs/experiments/utility.md](docs/experiments/utility.md) | Utility of masked dumps, on synthetic data and on UCI Adult, by ε and with dispersion: single columns, pairs of columns and a classification task; local arms, SQL and estimator analysts, central-DP comparator (`scripts/utility_eval.py`, `scripts/utility_multi.py`, `scripts/utility_checks.py`) |
+| [docs/experiments/utility.md](docs/experiments/utility.md) | Utility of masked dumps, on synthetic data and on UCI Adult, by ε and with dispersion: single columns, pairs of columns and a classification task; local arms, SQL and estimator analysts, central-DP comparator; what `ghostdump estimate` recovers (`scripts/utility_eval.py`, `scripts/utility_multi.py`, `scripts/utility_checks.py`, `scripts/estimate_eval.py`) |
 | [docs/experiments/floating-point.md](docs/experiments/floating-point.md) | Floating-point distinguishing experiment on the Laplace samplers (`examples/fp_distinguisher.rs`) |
 | [docs/experiments/privacy-audit.md](docs/experiments/privacy-audit.md) | A statistical audit of the ε of the local mechanisms on the release binary, and the composition in the privacy summary (`scripts/dp_audit.py`) |
 | [docs/experiments/other-tools.md](docs/experiments/other-tools.md) | Four other stream anonymizers (myanon, nxs-data-anonymizer, anonymize-mysqldump, gopg-anonymiser) on the real dumps, the MySQL edge cases and 3,000,000 rows (`scripts/compare_tools.py`) |
