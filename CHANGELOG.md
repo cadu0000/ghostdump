@@ -19,6 +19,7 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - Rules can name a schema (`[tables."shop.users"]`); rows that name none follow MySQL `USE`.
 - Rows without a column list take their columns from the `CREATE TABLE` of the same dump: the only form of sqlite3 `.dump`, the default of mysqldump, and `pg_dump --inserts`. A table with rules used to be refused in that case.
 - At startup, each `dp_laplace` and `randomized_response` column prints what its rule leaves of a value (the standard deviation of the noise, or the probability of keeping the category and the estimator of the shares), and a warning names the columns whose single values are mostly noise.
+- `ghostdump estimate`: reads a masked dump with its rules, in one pass and constant memory, and writes as CSV the shares of each `randomized_response` column corrected for the noise, and the mean, variance, quantiles and deconvolved distribution of each `dp_laplace` column, with standard errors where they are known.
 - [Limitations](docs/limitations.md), each with its evidence.
 - Rustdoc on every public item of the library.
 
