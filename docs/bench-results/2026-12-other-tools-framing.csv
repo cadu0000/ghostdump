@@ -1,0 +1,137 @@
+case,tool,outcome,leaked,secrets
+my hash comment with quote,GhostDump,masked,0,1
+my hash comment with quote,myanon,masked,0,1
+my hash comment with quote,nxs-data-anonymizer,masked,0,1
+my hash comment with quote,anonymize-mysqldump,masked,0,1
+my double dash without space,GhostDump,masked,0,1
+my double dash without space,myanon,LEAK,1,1
+my double dash without space,nxs-data-anonymizer,masked,0,1
+my double dash without space,anonymize-mysqldump,LEAK,1,1
+my dash dash space comment quote,GhostDump,masked,0,1
+my dash dash space comment quote,myanon,masked,0,1
+my dash dash space comment quote,nxs-data-anonymizer,masked,0,1
+my dash dash space comment quote,anonymize-mysqldump,masked,0,1
+my \g terminator,GhostDump,refused,0,2
+my \g terminator,myanon,refused,0,2
+my \g terminator,nxs-data-anonymizer,LEAK,2,2
+my \g terminator,anonymize-mysqldump,LEAK,2,2
+my double-quoted string,GhostDump,masked,0,1
+my double-quoted string,myanon,refused,0,1
+my double-quoted string,nxs-data-anonymizer,masked,0,1
+my double-quoted string,anonymize-mysqldump,masked,0,1
+my backslash before quote end,GhostDump,masked,0,1
+my backslash before quote end,myanon,masked,0,1
+my backslash before quote end,nxs-data-anonymizer,masked,0,1
+my backslash before quote end,anonymize-mysqldump,masked,0,1
+my version comment insert,GhostDump,masked,0,1
+my version comment insert,myanon,LEAK,1,1
+my version comment insert,nxs-data-anonymizer,LEAK,1,1
+my version comment insert,anonymize-mysqldump,LEAK,1,1
+my split version comment,GhostDump,masked,0,0
+my split version comment,myanon,masked,0,0
+my split version comment,nxs-data-anonymizer,masked,0,0
+my split version comment,anonymize-mysqldump,masked,0,0
+my delimiter routine then insert,GhostDump,masked,0,1
+my delimiter routine then insert,myanon,masked,0,1
+my delimiter routine then insert,nxs-data-anonymizer,LEAK,1,1
+my delimiter routine then insert,anonymize-mysqldump,masked,0,1
+my mariadb comment with quote,GhostDump,masked,0,1
+my mariadb comment with quote,myanon,LEAK,1,1
+my mariadb comment with quote,nxs-data-anonymizer,LEAK,1,1
+my mariadb comment with quote,anonymize-mysqldump,LEAK,1,1
+my introducers,GhostDump,masked,0,3
+my introducers,myanon,LEAK,3,3
+my introducers,nxs-data-anonymizer,masked,0,3
+my introducers,anonymize-mysqldump,LEAK,3,3
+my hex literal,GhostDump,masked,0,1
+my hex literal,myanon,masked,0,1
+my hex literal,nxs-data-anonymizer,masked,0,1
+my hex literal,anonymize-mysqldump,masked,0,1
+my ansi quotes,GhostDump,masked,0,1
+my ansi quotes,myanon,LEAK,1,1
+my ansi quotes,nxs-data-anonymizer,LEAK,1,1
+my ansi quotes,anonymize-mysqldump,LEAK,1,1
+my \G terminator,GhostDump,masked,0,1
+my \G terminator,myanon,refused,0,1
+my \G terminator,nxs-data-anonymizer,masked,0,1
+my \G terminator,anonymize-mysqldump,masked,0,1
+my comment with semicolon in insert,GhostDump,masked,0,1
+my comment with semicolon in insert,myanon,LEAK,1,1
+my comment with semicolon in insert,nxs-data-anonymizer,masked,0,1
+my comment with semicolon in insert,anonymize-mysqldump,masked,0,1
+my dash dash tab comment,GhostDump,masked,0,1
+my dash dash tab comment,myanon,masked,0,1
+my dash dash tab comment,nxs-data-anonymizer,masked,0,1
+my dash dash tab comment,anonymize-mysqldump,masked,0,1
+my insert set,GhostDump,refused,0,1
+my insert set,myanon,LEAK,1,1
+my insert set,nxs-data-anonymizer,LEAK,1,1
+my insert set,anonymize-mysqldump,masked,0,1
+my positional insert,GhostDump,masked,0,1
+my positional insert,myanon,masked,0,1
+my positional insert,nxs-data-anonymizer,masked,0,1
+my positional insert,anonymize-mysqldump,masked,0,1
+my DO with double dash,GhostDump,masked,0,1
+my DO with double dash,myanon,masked,0,1
+my DO with double dash,nxs-data-anonymizer,masked,0,1
+my DO with double dash,anonymize-mysqldump,masked,0,1
+my SET with double dash,GhostDump,masked,0,1
+my SET with double dash,myanon,masked,0,1
+my SET with double dash,nxs-data-anonymizer,masked,0,1
+my SET with double dash,anonymize-mysqldump,masked,0,1
+my double dash then quote,GhostDump,masked,0,1
+my double dash then quote,myanon,masked,0,1
+my double dash then quote,nxs-data-anonymizer,masked,0,1
+my double dash then quote,anonymize-mysqldump,masked,0,1
+my \g after DO,GhostDump,refused,0,1
+my \g after DO,myanon,masked,0,1
+my \g after DO,nxs-data-anonymizer,masked,0,1
+my \g after DO,anonymize-mysqldump,masked,0,1
+my \G after DO quote,GhostDump,refused,0,1
+my \G after DO quote,myanon,masked,0,1
+my \G after DO quote,nxs-data-anonymizer,masked,0,1
+my \G after DO quote,anonymize-mysqldump,masked,0,1
+my \c clears,GhostDump,refused,0,1
+my \c clears,myanon,masked,0,1
+my \c clears,nxs-data-anonymizer,masked,0,1
+my \c clears,anonymize-mysqldump,masked,0,1
+my \d delimiter,GhostDump,refused,0,2
+my \d delimiter,myanon,refused,0,2
+my \d delimiter,nxs-data-anonymizer,masked,0,2
+my \d delimiter,anonymize-mysqldump,masked,0,2
+my backslash command with quote,GhostDump,refused,0,1
+my backslash command with quote,myanon,masked,0,1
+my backslash command with quote,nxs-data-anonymizer,masked,0,1
+my backslash command with quote,anonymize-mysqldump,masked,0,1
+my client charset sjis,GhostDump,refused,0,1
+my client charset sjis,myanon,masked,0,1
+my client charset sjis,nxs-data-anonymizer,masked,0,1
+my client charset sjis,anonymize-mysqldump,masked,0,1
+my client charset by number,GhostDump,refused,0,1
+my client charset by number,myanon,masked,0,1
+my client charset by number,nxs-data-anonymizer,masked,0,1
+my client charset by number,anonymize-mysqldump,masked,0,1
+my client charset from a variable,GhostDump,refused,0,1
+my client charset from a variable,myanon,masked,0,1
+my client charset from a variable,nxs-data-anonymizer,masked,0,1
+my client charset from a variable,anonymize-mysqldump,masked,0,1
+my client charset saved and restored,GhostDump,masked,0,1
+my client charset saved and restored,myanon,masked,0,1
+my client charset saved and restored,nxs-data-anonymizer,masked,0,1
+my client charset saved and restored,anonymize-mysqldump,masked,0,1
+my sql_mode from a variable,GhostDump,refused,0,1
+my sql_mode from a variable,myanon,masked,0,1
+my sql_mode from a variable,nxs-data-anonymizer,masked,0,1
+my sql_mode from a variable,anonymize-mysqldump,masked,0,1
+my sql_mode by expression,GhostDump,refused,0,1
+my sql_mode by expression,myanon,masked,0,1
+my sql_mode by expression,nxs-data-anonymizer,masked,0,1
+my sql_mode by expression,anonymize-mysqldump,masked,0,1
+my sql_mode saved and restored,GhostDump,masked,0,1
+my sql_mode saved and restored,myanon,masked,0,1
+my sql_mode saved and restored,nxs-data-anonymizer,masked,0,1
+my sql_mode saved and restored,anonymize-mysqldump,masked,0,1
+my sql_mode saved then selected into,GhostDump,refused,0,1
+my sql_mode saved then selected into,myanon,masked,0,1
+my sql_mode saved then selected into,nxs-data-anonymizer,masked,0,1
+my sql_mode saved then selected into,anonymize-mysqldump,masked,0,1
