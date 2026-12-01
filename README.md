@@ -246,6 +246,16 @@ A rules file written by `init` passes `check` on its dump: checked on 30 real du
 ghostdump estimate -c rules.toml -i dev_db_anon.sql > estimates.csv
 ```
 
+### Counting the rows of each person
+
+A row spends the sum of the ε of its columns, and a person with k rows spends k times that. A masking run keeps no state across rows, so it cannot count k; `persons` reads the dump once more and does, from the column that names the person in each table:
+
+```bash
+ghostdump persons -c rules.toml -i production_db.sql --key users.id --key orders.user_id
+```
+
+It prints the most rows per person in each table and the most ε one person spends over all of them. It keeps hashes of the keys, never the values, and its memory grows with the number of persons; see [Counting the rows of each person](docs/guarantees.md#counting-the-rows-of-each-person).
+
 ### Unix Pipeline (Zero extra disk usage)
 
 Ideal for processing compressed dumps without extracting them to disk first:
