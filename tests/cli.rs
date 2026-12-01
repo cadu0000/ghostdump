@@ -1115,3 +1115,65 @@ fn startup_summary_states_what_each_rule_leaves() {
     );
     assert!(text.contains("ln(4) = 1.3863"), "{text}");
 }
+
+/// `estimate` reads a masked dump and writes, as CSV, the shares of the
+/// categories corrected for randomized response; values a masked dump
+/// cannot hold are reported, and the command line is checked.
+#[test]
+fn estimate_corrects_the_shares_of_a_masked_dump() {
+    let mut dump = String::from("CREATE TABLE users (id integer, status text);\n");
+    for i in 0..4000 {
+        let status = if i % 5 == 0 { "PENDING" } else { "ACTIVE" };
+        dump.push_str(&format!("INSERT INTO users VALUES ({i}, '{status}');\n"));
+    }
+    let masked = run(
+        &["-c", RR_RULES, "--dialect", "postgres", "--seed", "7"],
+        None,
+        dump.as_bytes(),
+    );
+    assert!(masked.status.success(), "{}", stderr(&masked));
+
+    let estimate = run(
+        &["estimate", "-c", RR_RULES, "--dialect", "postgres"],
+        None,
+        &masked.stdout,
+    );
+    assert!(estimate.status.success(), "{}", stderr(&estimate));
+    let csv = String::from_utf8(estimate.stdout).unwrap();
+    assert!(
+        csv.starts_with("table,column,statistic,estimate,standard_error\n"),
+        "{csv}"
+    );
+    let share = |category: &str| -> (f64, f64) {
+        let line = csv
+            .lines()
+            .find(|l| l.starts_with(&format!("users,status,share:{category},")))
+            .unwrap_or_else(|| panic!("no share of {category} in {csv}"));
+        let fields: Vec<&str> = line.split(',').collect();
+        (fields[3].parse().unwrap(), fields[4].parse().unwrap())
+    };
+    for (category, truth) in [("ACTIVE", 0.8), ("PENDING", 0.2), ("INACTIVE", 0.0)] {
+        let (estimate, error) = share(category);
+        assert!(
+            (estimate - truth).abs() < 4.0 * error,
+            "{category}: {estimate} ± {error}"
+        );
+    }
+
+    let unmasked = run(
+        &["estimate", "-c", RR_RULES, "--dialect", "postgres"],
+        None,
+        b"INSERT INTO users (id, status) VALUES (1, 'Ana Souza');\n",
+    );
+    assert!(unmasked.status.success(), "{}", stderr(&unmasked));
+    assert!(
+        stderr(&unmasked)
+            .contains("1 value(s) of ε-LDP columns are not values a masked dump holds"),
+        "{}",
+        stderr(&unmasked)
+    );
+    assert!(!stderr(&unmasked).contains("Ana Souza"));
+
+    let bins = run(&["estimate", "-c", RR_RULES, "--bins", "0"], None, b"");
+    assert_eq!(bins.status.code(), Some(64));
+}

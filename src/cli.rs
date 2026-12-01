@@ -145,6 +145,9 @@ pub enum Command {
     Check(CheckArgs),
     /// Write a starting rules file from the tables and columns of a dump
     Init(InitArgs),
+    /// Estimate, from a masked dump, the statistics of its ε-LDP columns
+    /// before the noise: means, quantiles, distributions and shares, as CSV
+    Estimate(EstimateArgs),
 }
 
 /// The arguments of `ghostdump check`.
@@ -220,6 +223,56 @@ pub struct InitArgs {
         help = "Largest data row, or statement held for checking, in MiB"
     )]
     pub max_row_size: usize,
+}
+
+/// The arguments of `ghostdump estimate`.
+#[derive(clap::Args, Debug)]
+pub struct EstimateArgs {
+    /// The rules the dump was masked with.
+    #[arg(
+        short = 'c',
+        long,
+        value_name = "FILE",
+        help = "Rules file (TOML) the dump was masked with"
+    )]
+    pub config: PathBuf,
+
+    /// The masked dump; stdin when absent.
+    #[arg(
+        short = 'i',
+        long,
+        value_name = "INPUT_FILE",
+        help = "Masked dump, decompressed when it ends in .gz (stdin when absent)"
+    )]
+    pub input: Option<PathBuf>,
+
+    /// The dialect of the dump, detected when `Auto`.
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = DialectArg::Auto,
+        help = "SQL dialect of the dump; auto detects it from its first lines"
+    )]
+    pub dialect: DialectArg,
+
+    /// The largest data row, or statement held for checking, in MiB.
+    #[arg(
+        long,
+        value_name = "MiB",
+        default_value_t = 256,
+        help = "Largest data row, or statement held for checking, in MiB"
+    )]
+    pub max_row_size: usize,
+
+    /// The most bins of each deconvolved distribution.
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = crate::engine::estimate::DEFAULT_BINS,
+        value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(1..=1000),
+        help = "Most bins of each deconvolved dp_laplace distribution (1 to 1000)"
+    )]
+    pub bins: usize,
 }
 
 /// The dialect named on the command line.

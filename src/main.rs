@@ -1,8 +1,9 @@
 use ghostdump::cli::{
-    Args, CheckArgs, Command, DialectArg, ExitStatus, InitArgs, MIN_SECRET_BYTES, SecretError,
-    SecretLength, check_secret, secret_from_file,
+    Args, CheckArgs, Command, DialectArg, EstimateArgs, ExitStatus, InitArgs, MIN_SECRET_BYTES,
+    SecretError, SecretLength, check_secret, secret_from_file,
 };
 use ghostdump::engine::config::{CompiledConfig, Config};
+use ghostdump::engine::estimate::Observations;
 use ghostdump::engine::mask::Utility;
 use ghostdump::engine::{AnonymizerEngine, RunOptions, RunReport};
 use ghostdump::inventory::{read_tables, starting_rules};
@@ -52,6 +53,7 @@ fn main() -> ExitCode {
     let result = match &args.command {
         Some(Command::Check(check)) => run_check(check),
         Some(Command::Init(init)) => run_init(init),
+        Some(Command::Estimate(estimate)) => run_estimate(estimate),
         None => run(&args, secret_on_command_line),
     };
     match result {
@@ -234,6 +236,61 @@ fn run_check(args: &CheckArgs) -> Result<(), Failure> {
             ),
         ))
     }
+}
+
+/// `ghostdump estimate`: reads a masked dump once and writes, as CSV on
+/// stdout, the statistics of its ε-LDP columns corrected for the noise.
+fn run_estimate(args: &EstimateArgs) -> Result<(), Failure> {
+    let config = load_rules(&args.config, true)?;
+    let mut observations = Observations::new(&config, args.bins);
+    let secret = if config.uses_secret() {
+        "ghostdump estimate: no output is written".to_string()
+    } else {
+        String::new()
+    };
+    let (input, dialect) = open_dump(args.input.as_deref(), args.dialect)?;
+    let engine = AnonymizerEngine::new(config, secret);
+    let options = RunOptions {
+        max_row_bytes: args.max_row_size.saturating_mul(1024 * 1024),
+        ..RunOptions::new(dialect)
+    };
+    let report = engine
+        .observe_dump(input, &options, &mut observations)
+        .map_err(|e| {
+            let status = match e.kind() {
+                io::ErrorKind::InvalidData => ExitStatus::Input,
+                _ => ExitStatus::Io,
+            };
+            Failure(status, format!("could not read the masked dump: {e}"))
+        })?;
+    info!(
+        "read {} row(s) in {} data statement(s)",
+        report.rows_processed, report.data_blocks
+    );
+    for rule in &report.unused_rules {
+        warn!("{}", printable(&format!("no value to estimate for {rule}")));
+    }
+    for column in observations.consistent_columns() {
+        warn!(
+            "{}",
+            printable(&format!(
+                "{column} has consistent noise: equal values share their noise, and the \
+                 standard errors, which assume independent noise, are too small"
+            ))
+        );
+    }
+    let unexpected = observations.unexpected_values();
+    if unexpected > 0 {
+        warn!(
+            "{unexpected} value(s) of ε-LDP columns are not values a masked dump holds: \
+             is the dump masked, and with these rules?"
+        );
+    }
+    let mut out = io::stdout().lock();
+    observations
+        .write_csv(&mut out)
+        .and_then(|()| out.flush())
+        .map_err(|e| Failure::io("could not write the estimates", e))
 }
 
 /// `ghostdump init`: writes a starting rules file with every table and
