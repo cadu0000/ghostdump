@@ -1,0 +1,93 @@
+dump,tool,outcome,leaked,secrets,extra_restore_errors,exit
+my-complete-insert,GhostDump,masked,0,7,0,0
+my-complete-insert,myanon,masked,0,7,0,0
+my-complete-insert,nxs-data-anonymizer,masked,0,7,0,0
+my-complete-insert,anonymize-mysqldump,masked,0,7,0,0
+my-default,GhostDump,masked,0,7,0,0
+my-default,myanon,masked,0,7,0,0
+my-default,nxs-data-anonymizer,masked,0,7,0,0
+my-default,anonymize-mysqldump,masked,0,7,0,0
+my-hex-blob,GhostDump,masked,0,7,0,0
+my-hex-blob,myanon,masked,0,7,0,0
+my-hex-blob,nxs-data-anonymizer,masked,0,7,0,0
+my-hex-blob,anonymize-mysqldump,masked,0,7,0,0
+my-insert-ignore,GhostDump,masked,0,7,0,0
+my-insert-ignore,myanon,masked,0,7,0,0
+my-insert-ignore,nxs-data-anonymizer,in clear,7,7,0,0
+my-insert-ignore,anonymize-mysqldump,masked,0,7,0,0
+my-one-row,GhostDump,masked,0,7,0,0
+my-one-row,myanon,masked,0,7,0,0
+my-one-row,nxs-data-anonymizer,masked,0,7,0,0
+my-one-row,anonymize-mysqldump,masked,0,7,0,0
+my-replace,GhostDump,masked,0,7,0,0
+my-replace,myanon,masked,0,7,0,0
+my-replace,nxs-data-anonymizer,in clear,7,7,0,0
+my-replace,anonymize-mysqldump,in clear,7,7,0,0
+my-routines,GhostDump,masked,0,7,0,0
+my-routines,myanon,masked,0,7,0,0
+my-routines,nxs-data-anonymizer,masked,0,7,0,0
+my-routines,anonymize-mysqldump,masked,0,7,0,0
+my2-complete-insert,GhostDump,masked,0,7,0,0
+my2-complete-insert,myanon,masked,0,7,0,0
+my2-complete-insert,nxs-data-anonymizer,masked,0,7,0,0
+my2-complete-insert,anonymize-mysqldump,masked,0,7,0,0
+my2-default,GhostDump,masked,0,7,0,0
+my2-default,myanon,masked,0,7,0,0
+my2-default,nxs-data-anonymizer,masked,0,7,0,0
+my2-default,anonymize-mysqldump,masked,0,7,0,0
+my2-hex-blob,GhostDump,masked,0,7,0,0
+my2-hex-blob,myanon,masked,0,7,0,0
+my2-hex-blob,nxs-data-anonymizer,masked,0,7,0,0
+my2-hex-blob,anonymize-mysqldump,masked,0,7,0,0
+my2-insert-ignore,GhostDump,masked,0,7,0,0
+my2-insert-ignore,myanon,masked,0,7,0,0
+my2-insert-ignore,nxs-data-anonymizer,in clear,7,7,0,0
+my2-insert-ignore,anonymize-mysqldump,masked,0,7,0,0
+my2-replace,GhostDump,masked,0,7,0,0
+my2-replace,myanon,masked,0,7,0,0
+my2-replace,nxs-data-anonymizer,in clear,7,7,0,0
+my2-replace,anonymize-mysqldump,in clear,7,7,0,0
+my2-routines,GhostDump,masked,0,7,0,0
+my2-routines,myanon,masked,0,7,0,0
+my2-routines,nxs-data-anonymizer,masked,0,7,0,0
+my2-routines,anonymize-mysqldump,masked,0,7,0,0
+my3-routines,GhostDump,masked,0,7,0,0
+my3-routines,myanon,masked,0,7,0,0
+my3-routines,nxs-data-anonymizer,masked,0,7,0,0
+my3-routines,anonymize-mysqldump,masked,0,7,0,0
+pg-column-inserts,GhostDump,masked,0,7,0,0
+pg-column-inserts,nxs-data-anonymizer,in clear,7,7,0,0
+pg-column-inserts,gopg-anonymiser,in clear,7,7,0,0
+pg-default,GhostDump,masked,0,7,0,0
+pg-default,nxs-data-anonymizer,masked,0,7,0,0
+pg-default,gopg-anonymiser,stopped,0,7,0,1
+pg-inserts,GhostDump,masked,0,7,0,0
+pg-inserts,nxs-data-anonymizer,in clear,7,7,0,0
+pg-inserts,gopg-anonymiser,in clear,7,7,0,0
+pg-on-conflict,GhostDump,masked,0,7,0,0
+pg-on-conflict,nxs-data-anonymizer,in clear,7,7,0,0
+pg-on-conflict,gopg-anonymiser,in clear,7,7,0,0
+pg-rows-per-insert,GhostDump,masked,0,7,0,0
+pg-rows-per-insert,nxs-data-anonymizer,in clear,7,7,0,0
+pg-rows-per-insert,gopg-anonymiser,in clear,7,7,0,0
+pg2-column-inserts,GhostDump,masked,0,7,0,0
+pg2-column-inserts,nxs-data-anonymizer,in clear,7,7,0,0
+pg2-column-inserts,gopg-anonymiser,in clear,7,7,0,0
+pg2-default,GhostDump,masked,0,7,0,0
+pg2-default,nxs-data-anonymizer,masked,0,7,0,0
+pg2-default,gopg-anonymiser,masked,0,7,0,0
+pg2-on-conflict,GhostDump,masked,0,7,0,0
+pg2-on-conflict,nxs-data-anonymizer,in clear,7,7,0,0
+pg2-on-conflict,gopg-anonymiser,in clear,7,7,0,0
+pg2-rows-per-insert,GhostDump,masked,0,7,0,0
+pg2-rows-per-insert,nxs-data-anonymizer,in clear,7,7,0,0
+pg2-rows-per-insert,gopg-anonymiser,in clear,7,7,0,0
+pg3-column-inserts,GhostDump,masked,0,7,0,0
+pg3-column-inserts,nxs-data-anonymizer,in clear,7,7,0,0
+pg3-column-inserts,gopg-anonymiser,in clear,7,7,0,0
+pg3-default,GhostDump,masked,0,7,0,0
+pg3-default,nxs-data-anonymizer,masked,0,7,0,0
+pg3-default,gopg-anonymiser,masked,0,7,0,0
+pg3-inserts,GhostDump,masked,0,7,0,0
+pg3-inserts,nxs-data-anonymizer,in clear,7,7,0,0
+pg3-inserts,gopg-anonymiser,in clear,7,7,0,0
