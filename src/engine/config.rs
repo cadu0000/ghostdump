@@ -183,7 +183,8 @@ pub struct TableGuarantees {
 impl TableGuarantees {
     /// ε spent by one row: the sum over its ε-LDP columns.
     pub fn epsilon_per_row(&self) -> f64 {
-        self.ldp.iter().map(|(_, epsilon)| epsilon).sum()
+        // `sum` of no floats is -0.0, which prints as "-0.0000".
+        self.ldp.iter().fold(0.0, |sum, (_, epsilon)| sum + epsilon)
     }
 }
 
@@ -506,6 +507,17 @@ mod tests {
             "table `users`: ε = 0.7500 per row (salary ε = 0.5000, age ε = 0.2500); \
              0-LDP: name; pseudonymized, no DP: id"
         );
+    }
+
+    #[test]
+    fn test_table_without_ldp_spends_positive_zero() {
+        let guarantees = TableGuarantees {
+            table: "users".into(),
+            ldp: Vec::new(),
+            input_independent: vec!["name".into()],
+            pseudonymized: Vec::new(),
+        };
+        assert_eq!(format!("{:.4}", guarantees.epsilon_per_row()), "0.0000");
     }
 
     fn compile_rules(rules: &str) -> Result<CompiledConfig, ConfigError> {
