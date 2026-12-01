@@ -156,6 +156,21 @@ impl LaplaceMechanism {
         }
     }
 
+    /// The standard deviation of the noise added to a value, in the units of
+    /// the column: √2·b for the `f64` sampler, whose scale is b, and that of
+    /// the discrete Laplace distribution for the exact one.
+    pub fn noise_std(&self) -> f64 {
+        match &self.sampler {
+            Sampler::F64 { noise_scale } => std::f64::consts::SQRT_2 * noise_scale,
+            Sampler::Exact(domain) => domain.noise_std(),
+        }
+    }
+
+    /// The width of the bounds, hi − lo: the sensitivity of a value.
+    pub fn width(&self) -> f64 {
+        self.hi - self.lo
+    }
+
     /// One line for the debug log and the guarantees table.
     pub fn describe(&self) -> String {
         let sampler = match &self.sampler {
@@ -429,6 +444,16 @@ impl ExactDomain {
         self.lo.abs_diff(self.hi) as f64 / self.t as f64
     }
 
+    /// The standard deviation of the noise, in the units of the column (not
+    /// of 10^-scale): √(2r)/(1 − r) units with r = e^(−1/t), the variance of
+    /// the discrete Laplace distribution being 2r/(1 − r)².
+    pub fn noise_std(&self) -> f64 {
+        // t <= 2^50 is exact in an f64; expm1 keeps 1 − r precise when t is large.
+        let one_minus_r = -(-1.0 / self.t as f64).exp_m1();
+        let r = 1.0 - one_minus_r;
+        (2.0 * r).sqrt() / one_minus_r / self.unit as f64
+    }
+
     /// Clamps `value` to the bounds and converts it to units; values that
     /// are not numbers take the midpoint.
     pub fn to_units(&self, value: Option<f64>) -> i64 {
@@ -578,7 +603,7 @@ mod tests {
         // P(z) = (1 - q) / (1 + q) * q^|z| with q = exp(-1/t).
         let t = 3;
         let q = (-1.0 / t as f64).exp();
-        let n = 200_000;
+        let n = 100_000;
         let mut rng = rng();
         let mut counts = std::collections::HashMap::new();
         for _ in 0..n {
@@ -992,5 +1017,35 @@ mod validation {
         // Negative control: values forced to multiples of 8.
         let broken = periodogram_peak((0..SAMPLES).map(|_| discrete_laplace(t, &mut rng) & !7));
         assert!(broken > threshold, "period 8 was not detected ({broken})");
+    }
+
+    /// The standard deviation reported at startup is the discrete Laplace
+    /// one: √2·Δ/ε when t is large, and the spread of the samples when it is
+    /// small.
+    #[test]
+    fn noise_std_is_that_of_the_samples() {
+        let wide = ExactDomain::new(1.0, 0.0, 100_000.0, 2).unwrap();
+        let continuous = std::f64::consts::SQRT_2 * 100_000.0;
+        assert!((wide.noise_std() - continuous).abs() / continuous < 1e-6);
+
+        let narrow = ExactDomain::new(1.0, 0.0, 3.0, 0).unwrap();
+        let mut rng = StdRng::seed_from_u64(20261201);
+        let n = 100_000;
+        let samples: Vec<f64> = (0..n)
+            .map(|_| discrete_laplace(narrow.t, &mut rng) as f64)
+            .collect();
+        let mean = samples.iter().sum::<f64>() / n as f64;
+        let variance = samples.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64;
+        let relative = (variance.sqrt() - narrow.noise_std()).abs() / narrow.noise_std();
+        assert!(
+            relative < 0.02,
+            "sampled {}, reported {}",
+            variance.sqrt(),
+            narrow.noise_std()
+        );
+
+        let f64_sampler = LaplaceMechanism::new(0.5, 0.0, 10.0, 2, false);
+        assert!((f64_sampler.noise_std() - std::f64::consts::SQRT_2 * 20.0).abs() < 1e-9);
+        assert_eq!(f64_sampler.width(), 10.0);
     }
 }

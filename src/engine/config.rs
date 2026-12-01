@@ -6,7 +6,7 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 
-use crate::engine::mask::{Guarantee, Masker};
+use crate::engine::mask::{Guarantee, Masker, Utility};
 use crate::engine::strategy::StrategyConfig;
 
 /// The rules file as written: rules by table.
@@ -219,6 +219,20 @@ impl fmt::Display for TableGuarantees {
     }
 }
 
+/// What the rule of one ε-LDP column leaves of a value, for the summary
+/// printed at startup.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColumnUtility {
+    /// The table, as the rules file spells it.
+    pub table: String,
+    /// The column, as the rules file spells it.
+    pub column: String,
+    /// The ε of one value.
+    pub epsilon: f64,
+    /// The noise, or the probability of keeping the category.
+    pub utility: Utility,
+}
+
 /// A name in the form rules are compared in: each character mapped to upper
 /// case and then to lower case. This ignores the case of ASCII letters, as
 /// PostgreSQL does for unquoted names and SQLite for every name, and of other
@@ -312,6 +326,30 @@ impl CompiledConfig {
             .collect();
         tables.sort_by(|a, b| a.table.cmp(&b.table));
         tables
+    }
+
+    /// What each ε-LDP rule leaves of a value, sorted by table and column.
+    pub fn utilities(&self) -> Vec<ColumnUtility> {
+        let mut columns: Vec<ColumnUtility> = self
+            .tables
+            .iter()
+            .flat_map(|(table, columns)| {
+                columns.iter().filter_map(move |column| {
+                    let utility = column.masker.utility()?;
+                    let Guarantee::Ldp { epsilon } = column.masker.guarantee() else {
+                        return None;
+                    };
+                    Some(ColumnUtility {
+                        table: table.clone(),
+                        column: column.name.clone(),
+                        epsilon,
+                        utility,
+                    })
+                })
+            })
+            .collect();
+        columns.sort_by(|a, b| (&a.table, &a.column).cmp(&(&b.table, &b.column)));
+        columns
     }
 
     /// No rules: the dump is copied as it is.
@@ -561,5 +599,41 @@ mod tests {
         );
         assert_eq!(config.rules_named(Some("public"), "users"), None);
         assert_eq!(config.rules_named(None, "orders"), None);
+    }
+
+    /// The ε-LDP rules report what they leave of a value; the others do not.
+    #[test]
+    fn utilities_cover_the_ldp_rules() {
+        let config = toml::from_str::<Config>(
+            r#"
+            [tables.users]
+            columns = [
+                { name = "status", strategy = "randomized_response", epsilon = 1.0, categories = ["A", "B", "C"] },
+                { name = "name", strategy = "faker_name" },
+                { name = "salary", strategy = "dp_laplace", epsilon = 2.0, bounds = [0.0, 100.0], scale = 0 },
+            ]
+            "#,
+        )
+        .unwrap()
+        .compile()
+        .unwrap();
+        let utilities = config.utilities();
+        assert_eq!(utilities.len(), 2);
+        assert_eq!(utilities[0].column, "salary");
+        assert_eq!(utilities[0].epsilon, 2.0);
+        let Utility::Noise { std, width } = utilities[0].utility else {
+            panic!("{:?}", utilities[0]);
+        };
+        assert_eq!(width, 100.0);
+        assert!((std - std::f64::consts::SQRT_2 * 50.0).abs() < 0.5, "{std}");
+        let e = 1.0f64.exp();
+        assert_eq!(utilities[1].column, "status");
+        assert_eq!(
+            utilities[1].utility,
+            Utility::KeptCategory {
+                kept: e / (e + 2.0),
+                categories: 3
+            }
+        );
     }
 }
