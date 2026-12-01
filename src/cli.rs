@@ -148,6 +148,10 @@ pub enum Command {
     /// Estimate, from a masked dump, the statistics of its ε-LDP columns
     /// before the noise: means, quantiles, distributions and shares, as CSV
     Estimate(EstimateArgs),
+    /// Count the rows of each person, from the column that names the person
+    /// in each table, and the most ε one person spends: a second pass over
+    /// the dump, whose memory grows with the number of persons
+    Persons(PersonsArgs),
 }
 
 /// The arguments of `ghostdump check`.
@@ -273,6 +277,56 @@ pub struct EstimateArgs {
         help = "Most bins of each deconvolved dp_laplace distribution (1 to 1000)"
     )]
     pub bins: usize,
+}
+
+/// The arguments of `ghostdump persons`.
+#[derive(clap::Args, Debug)]
+pub struct PersonsArgs {
+    /// The rules the dump is masked with, for the ε of each table.
+    #[arg(
+        short = 'c',
+        long,
+        value_name = "FILE",
+        help = "Rules file (TOML) the dump is masked with"
+    )]
+    pub config: PathBuf,
+
+    /// The dump; stdin when absent.
+    #[arg(
+        short = 'i',
+        long,
+        value_name = "INPUT_FILE",
+        help = "Input dump, decompressed when it ends in .gz (stdin when absent)"
+    )]
+    pub input: Option<PathBuf>,
+
+    /// The column that names the person, one per table.
+    #[arg(
+        short = 'k',
+        long = "key",
+        value_name = "TABLE.COLUMN",
+        required = true,
+        help = "Column that names the person in a table (users.id, orders.user_id); one per table, and every table with ε-LDP rules needs one"
+    )]
+    pub keys: Vec<String>,
+
+    /// The dialect of the dump, detected when `Auto`.
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = DialectArg::Auto,
+        help = "SQL dialect of the dump; auto detects it from its first lines"
+    )]
+    pub dialect: DialectArg,
+
+    /// The largest data row, or statement held for checking, in MiB.
+    #[arg(
+        long,
+        value_name = "MiB",
+        default_value_t = 256,
+        help = "Largest data row, or statement held for checking, in MiB"
+    )]
+    pub max_row_size: usize,
 }
 
 /// The dialect named on the command line.
