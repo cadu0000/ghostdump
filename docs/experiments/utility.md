@@ -511,7 +511,7 @@ ghostdump -c rules.toml -i pg_dump.sql -o masked.sql
 * The numeric estimator of stages 2.1 and 2.2 is a plain EM deconvolution without regularization, stopped when the estimate moves by less than 10⁻⁵ or after 5,000 iterations. On Adult that rule overfits (see above). `ghostdump estimate` stops it by cross-validation, which fixes `age` from ε = 1 on but not below, and recovers the spike of `hours_per_week` less well; no regularized estimator was tried.
 * `ghostdump estimate` was measured on Adult's two numeric columns, on one synthetic dump of 3,000,000 rows, and through its tests; other distributions may need more iterations than the one-standard-error rule allows, or fewer.
 * The central comparator gives each query the full ε; a fair comparison of a whole release would split ε across queries, which would raise the central errors.
-* No synthetic-data comparator (MST, AIM) was run (stage 2.4).
+* A synthesizer with global access, MST, is compared with the masked dump in [its own page](synthetic.md) (stage 2.4); AIM was not run.
 
 ## References
 
