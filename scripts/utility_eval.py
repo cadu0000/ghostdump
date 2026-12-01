@@ -295,7 +295,12 @@ def deconvolve(noisy, bounds, b, unit=None):
 def answer_estimator(noisy, bounds, b, ranges, edges=HIST_EDGES, unit=None):
     present = [v for v in noisy if v is not None]
     bins, p = deconvolve(present, bounds, b, unit)
-    n = len(present)
+    return answer_distribution(bins, p, len(present), ranges, edges)
+
+
+def answer_distribution(bins, p, n, ranges, edges=HIST_EDGES):
+    """The answers to the queries from an estimated distribution: shares p
+    of the bins (left, right, centre, width), for n values."""
 
     def share_between(a, c):
         """Estimated share of values in [a, c), uniform inside each bin."""
