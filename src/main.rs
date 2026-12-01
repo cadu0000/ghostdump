@@ -3,6 +3,7 @@ use ghostdump::cli::{
     SecretLength, check_secret, secret_from_file,
 };
 use ghostdump::engine::config::{CompiledConfig, Config};
+use ghostdump::engine::mask::Utility;
 use ghostdump::engine::{AnonymizerEngine, RunOptions, RunReport};
 use ghostdump::inventory::{read_tables, starting_rules};
 use ghostdump::io::{InputSource, OutputSource};
@@ -357,6 +358,7 @@ fn load_rules(path: &Path, f64_allowed: bool) -> Result<CompiledConfig, Failure>
     );
     check_f64_sampler(&config, f64_allowed)?;
     log_guarantees(&config);
+    log_utility(&config);
     Ok(config)
 }
 
@@ -394,6 +396,53 @@ fn log_guarantees(config: &CompiledConfig) {
             "privacy: ε adds up over the rows of one person and over repeated releases \
              (see docs/guarantees.md)"
         );
+    }
+}
+
+/// What each ε-LDP rule leaves of a value, one line per column, and a
+/// warning when single values are mostly noise: Laplace noise wider than the
+/// bounds, which `dp_laplace` adds whenever ε < √2, or randomized response
+/// that replaces most values, which it does whenever ε < ln(k − 1).
+fn log_utility(config: &CompiledConfig) {
+    for column in config.utilities() {
+        let name = format!("`{}.{}`", column.table, column.column);
+        let epsilon = column.epsilon;
+        match column.utility {
+            Utility::Noise { std, width } => {
+                info!(
+                    "utility: {name}: noise of standard deviation {std:.2}, on bounds {width} wide"
+                );
+                if std > width {
+                    warn!(
+                        "the noise of {name} (standard deviation {std:.2}) is wider than its \
+                         bounds ({width}) at ε = {epsilon:.4}: single values are mostly noise, \
+                         and only aggregates over many rows, such as the mean, stay accurate. \
+                         The standard deviation is about √2·width/ε, within the width from \
+                         ε = √2 ≈ 1.414 on (see docs/experiments/utility.md)"
+                    );
+                }
+            }
+            Utility::KeptCategory { kept, categories } => {
+                let other = (1.0 - kept) / (categories - 1) as f64;
+                info!(
+                    "utility: {name}: the true category is kept with probability {kept:.4}, \
+                     each other one written with {other:.4}; the share of a category is \
+                     estimated without bias by (observed share − {other:.4}) / {:.4}",
+                    kept - other
+                );
+                if kept < 0.5 {
+                    let needed = ((categories - 1) as f64).ln();
+                    warn!(
+                        "randomized response replaces most values of {name}: over \
+                         {categories} categories at ε = {epsilon:.4}, it keeps the true one \
+                         with probability {kept:.4}. Read with SQL, the shares are pulled \
+                         toward 1/{categories}; ε of at least ln({}) = {needed:.4} keeps half \
+                         of the values (see docs/experiments/utility.md)",
+                        categories - 1
+                    );
+                }
+            }
+        }
     }
 }
 

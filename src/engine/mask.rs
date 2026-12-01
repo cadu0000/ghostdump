@@ -33,6 +33,26 @@ pub enum Guarantee {
     },
 }
 
+/// What an ε-LDP rule leaves of a value, for the summary printed at startup.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Utility {
+    /// `dp_laplace`: noise of this standard deviation, on bounds this wide.
+    Noise {
+        /// The standard deviation of the noise, in the units of the column.
+        std: f64,
+        /// The width of the bounds, hi − lo.
+        width: f64,
+    },
+    /// `randomized_response`: the true category is kept with `kept`, and
+    /// each other one written with (1 − kept)/(categories − 1).
+    KeptCategory {
+        /// The probability of writing the true category.
+        kept: f64,
+        /// The number of declared categories.
+        categories: usize,
+    },
+}
+
 /// Counters that a run reports instead of logging one line per value.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct MaskStats {
@@ -160,6 +180,21 @@ impl Masker {
             Masker::RandomizedResponse(rr) => Guarantee::Ldp {
                 epsilon: rr.epsilon(),
             },
+        }
+    }
+
+    /// What the rule leaves of a value, for the ε-LDP strategies.
+    pub fn utility(&self) -> Option<Utility> {
+        match self {
+            Masker::Laplace(m) => Some(Utility::Noise {
+                std: m.noise_std(),
+                width: m.width(),
+            }),
+            Masker::RandomizedResponse(rr) => Some(Utility::KeptCategory {
+                kept: rr.keep_probability(),
+                categories: rr.category_count(),
+            }),
+            _ => None,
         }
     }
 

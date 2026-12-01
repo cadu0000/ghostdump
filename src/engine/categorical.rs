@@ -67,6 +67,11 @@ impl RandomizedResponse {
         self.epsilon
     }
 
+    /// The number k of declared categories.
+    pub fn category_count(&self) -> usize {
+        self.categories.len()
+    }
+
     /// Probability of writing the true category: e^ε / (e^ε + k − 1).
     pub fn keep_probability(&self) -> f64 {
         let e = self.epsilon.exp();

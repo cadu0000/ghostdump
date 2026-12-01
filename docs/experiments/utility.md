@@ -417,6 +417,21 @@ The pairs `sex` × `education` (32 cells) and `race` × `workclass` (45) lie bet
 8. **Randomized response pays for its categories.** `random_choice` erases the distribution (distance 0.17–0.66 on Adult, whatever ε). Read with SQL, randomized response pulls the shares toward uniform by a factor that depends only on ε and k. Through the estimator it is unbiased, and its error grows with k as the variance of k-ary randomized response predicts: at ε = 1 and n = 48,842, a distance of 0.002 with 2 categories, 0.013 with 5, 0.025 with 9 and 0.073 with 16. With 16 categories it is 0.14 at ε = 0.5 and 0.49 at ε = 0.1.
 9. **One run is not a result.** Where the dispersion is as large as the mean (the SQL mean at 10⁴ rows or at ε = 0.1, the estimator's ranges on `age`), a single masked dump can land far from the averages above.
 
+## Choosing ε per column
+
+GhostDump prints, at startup, what each ε-LDP rule leaves of a value (stage 2.3), and warns in the two cases where the findings above say single values are mostly noise:
+
+* **`dp_laplace`**: the standard deviation of the noise is about √2·(hi − lo)/ε, so it exceeds the width of the bounds whenever ε < √2 ≈ 1.414. Below that, only aggregates over many rows, such as the mean (finding 1), stay accurate when the dump is read with SQL. Narrower bounds chosen from the domain reduce the noise in proportion; bounds read from the data are not private.
+* **`randomized_response`**: the true category is kept with probability e^ε/(e^ε + k − 1), less than half whenever ε < ln(k − 1): ln(4) = 1.39 for 5 categories, ln(15) = 2.71 for 16. Below that, the shares read with SQL are close to uniform (finding 8), and only the estimator, (observed − q)/(p − q), recovers them; its error grows with k.
+
+The line printed for each column gives the numbers for its own bounds, ε and categories:
+
+```
+utility: `users.salary`: noise of standard deviation 141421.36, on bounds 100000 wide
+warning: the noise of `users.salary` (standard deviation 141421.36) is wider than its bounds (100000) at ε = 1.0000: ...
+utility: `users.status`: the true category is kept with probability 0.5761, each other one written with 0.2119; the share of a category is estimated without bias by (observed share − 0.2119) / 0.3642
+```
+
 ## Limitations
 
 * Stages 2.1 and 2.2 measure single columns and pairs of one table. Relations between tables (joins on `hmac` keys) are not measured: `hmac` keeps equal values equal, so joins keep their cardinality, but that is a property of the strategy, not a result of this evaluation.
