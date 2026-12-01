@@ -7,6 +7,7 @@ pub mod config;
 pub mod estimate;
 pub mod laplace;
 pub mod mask;
+pub mod observe;
 mod settings;
 pub(crate) mod sink;
 pub(crate) mod strategy;
@@ -284,16 +285,16 @@ impl AnonymizerEngine {
         })
     }
 
-    /// Reads a masked dump and counts the values of its ε-LDP columns in
-    /// `observations`, in one pass; nothing is written. A dump that a
-    /// masking run would refuse is refused here too.
-    pub fn observe_dump(
+    /// Reads a dump and hands the values of the rules `observer` wants to
+    /// it, in one pass; nothing is written. A dump that a masking run would
+    /// refuse is refused here too.
+    pub fn observe_dump<O: observe::Observe>(
         &self,
         input: impl Read,
         options: &RunOptions,
-        observations: &mut estimate::Observations,
+        observer: &mut O,
     ) -> io::Result<RunReport> {
-        let sink = estimate::EstimateSink::new(options.dialect, observations);
+        let sink = observe::ObservingSink::new(options.dialect, observer);
         self.run(input, sink, options)
     }
 

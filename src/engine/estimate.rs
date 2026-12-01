@@ -18,14 +18,12 @@
 
 use std::collections::BTreeMap;
 use std::io::{self, Write};
-use std::sync::Arc;
 
-use crate::codec::{self, FieldMasker, SqlValue};
-use crate::engine::config::{CompiledColumn, CompiledConfig};
+use crate::codec::SqlValue;
+use crate::engine::config::CompiledConfig;
 use crate::engine::laplace::NoiseModel;
-use crate::engine::mask::{MaskStats, Masker};
-use crate::engine::sink::{MaskingPlan, Sink};
-use crate::parser::state::{InsertFormat, SqlDialect};
+use crate::engine::mask::Masker;
+use crate::engine::observe::Observe;
 
 /// Cells over which the noisy values of a `dp_laplace` column are counted.
 pub const CELLS: usize = 200;
@@ -93,22 +91,6 @@ impl Observations {
         }
     }
 
-    /// Whether the rule with `id` is one `estimate` corrects.
-    pub fn wants(&self, id: usize) -> bool {
-        self.columns.contains_key(&id)
-    }
-
-    /// Counts a masked value of the rule with `id`.
-    pub fn observe(&mut self, id: usize, value: &SqlValue) {
-        let Some(column) = self.columns.get_mut(&id) else {
-            return;
-        };
-        match &mut column.observed {
-            Observed::Numbers(numbers) => numbers.observe(value),
-            Observed::Categories(categories) => categories.observe(value),
-        }
-    }
-
     /// Writes the estimates as CSV: `table,column,statistic,estimate,standard_error`.
     pub fn write_csv(&self, out: &mut impl Write) -> io::Result<()> {
         writeln!(out, "table,column,statistic,estimate,standard_error")?;
@@ -159,60 +141,21 @@ impl Observations {
     }
 }
 
-/// A sink that writes nothing and counts the values of the ε-LDP columns.
-pub(crate) struct EstimateSink<'o> {
-    dialect: SqlDialect,
-    observations: &'o mut Observations,
-}
-
-impl<'o> EstimateSink<'o> {
-    pub(crate) fn new(dialect: SqlDialect, observations: &'o mut Observations) -> Self {
-        Self {
-            dialect,
-            observations,
-        }
-    }
-}
-
-impl<'a> Sink<'a> for EstimateSink<'_> {
-    fn write(&mut self, _bytes: &[u8]) -> io::Result<()> {
-        Ok(())
+impl Observe for Observations {
+    /// Whether the rule with `id` is one `estimate` corrects.
+    fn wants(&self, id: usize) -> bool {
+        self.columns.contains_key(&id)
     }
 
-    fn mask(
-        &mut self,
-        row: Vec<u8>,
-        format: InsertFormat,
-        plan: &Arc<MaskingPlan<'a>>,
-    ) -> io::Result<()> {
-        let mut observer = Observer {
-            plan,
-            observations: self.observations,
+    /// Counts a masked value of the rule with `id`.
+    fn observe(&mut self, id: usize, value: &SqlValue) {
+        let Some(column) = self.columns.get_mut(&id) else {
+            return;
         };
-        codec::rewrite_row(&row, format, self.dialect, &mut observer, &mut io::sink())
-    }
-
-    fn finish(self) -> io::Result<MaskStats> {
-        Ok(MaskStats::default())
-    }
-}
-
-/// Reads the fields of a row without changing them.
-struct Observer<'p, 'a> {
-    plan: &'p [Option<&'a CompiledColumn>],
-    observations: &'p mut Observations,
-}
-
-impl FieldMasker for Observer<'_, '_> {
-    fn masks(&self, column: usize) -> bool {
-        matches!(self.plan.get(column), Some(Some(rule)) if self.observations.wants(rule.id))
-    }
-
-    fn mask(&mut self, column: usize, value: SqlValue) -> SqlValue {
-        if let Some(Some(rule)) = self.plan.get(column) {
-            self.observations.observe(rule.id, &value);
+        match &mut column.observed {
+            Observed::Numbers(numbers) => numbers.observe(value),
+            Observed::Categories(categories) => categories.observe(value),
         }
-        value
     }
 }
 
