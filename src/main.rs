@@ -1,10 +1,11 @@
 use ghostdump::cli::{
     Args, CheckArgs, Command, DialectArg, EstimateArgs, ExitStatus, InitArgs, MIN_SECRET_BYTES,
-    SecretError, SecretLength, check_secret, secret_from_file,
+    PersonsArgs, SecretError, SecretLength, check_secret, secret_from_file,
 };
-use ghostdump::engine::config::{CompiledConfig, Config};
+use ghostdump::engine::config::{CompiledConfig, Config, fold_case};
 use ghostdump::engine::estimate::Observations;
 use ghostdump::engine::mask::Utility;
+use ghostdump::engine::persons::{PersonKey, key_rules};
 use ghostdump::engine::{AnonymizerEngine, RunOptions, RunReport};
 use ghostdump::inventory::{read_tables, starting_rules};
 use ghostdump::io::{InputSource, OutputSource};
@@ -54,6 +55,7 @@ fn main() -> ExitCode {
         Some(Command::Check(check)) => run_check(check),
         Some(Command::Init(init)) => run_init(init),
         Some(Command::Estimate(estimate)) => run_estimate(estimate),
+        Some(Command::Persons(persons)) => run_persons(persons),
         None => run(&args, secret_on_command_line),
     };
     match result {
@@ -291,6 +293,115 @@ fn run_estimate(args: &EstimateArgs) -> Result<(), Failure> {
         .write_csv(&mut out)
         .and_then(|()| out.flush())
         .map_err(|e| Failure::io("could not write the estimates", e))
+}
+
+/// `ghostdump persons`: reads a dump once more and counts the rows of each
+/// person, from the column that names the person in each table, to give the
+/// k of P2 and the most ε one person spends. Prints counts and names, never
+/// a value.
+fn run_persons(args: &PersonsArgs) -> Result<(), Failure> {
+    let config = load_rules(&args.config, true)?;
+    let epsilon: BTreeMap<String, f64> = config
+        .guarantees()
+        .into_iter()
+        .map(|table| (table.table.clone(), table.epsilon_per_row()))
+        .collect();
+
+    let mut keys = Vec::with_capacity(args.keys.len());
+    for key in &args.keys {
+        let Some((table, column)) = key
+            .rsplit_once('.')
+            .filter(|(t, c)| !t.is_empty() && !c.is_empty())
+        else {
+            return Err(Failure(
+                ExitStatus::Usage,
+                format!(
+                    "--key takes TABLE.COLUMN, as `users.id`: got `{}`",
+                    printable(key)
+                ),
+            ));
+        };
+        keys.push(PersonKey {
+            table: table.to_string(),
+            column: column.to_string(),
+            epsilon_per_row: epsilon.get(&fold_case(table)).copied().unwrap_or(0.0),
+        });
+    }
+    let keyed: Vec<String> = keys.iter().map(|k| fold_case(&k.table)).collect();
+    let missing: Vec<&str> = epsilon
+        .iter()
+        .filter(|&(table, &e)| e > 0.0 && !keyed.contains(table))
+        .map(|(table, _)| table.as_str())
+        .collect();
+    if !missing.is_empty() {
+        return Err(Failure(
+            ExitStatus::Usage,
+            printable(&format!(
+                "the rules give ε to table(s) {} but no --key says whose their rows are: name the \
+                 column that names the person in each, with the table spelt as in the rules",
+                missing.join(", ")
+            ))
+            .into_owned(),
+        ));
+    }
+
+    let (rules, mut counts) = key_rules(keys).map_err(|e| {
+        Failure(
+            ExitStatus::Usage,
+            printable(&format!("--key: {e}")).into_owned(),
+        )
+    })?;
+    let (input, dialect) = open_dump(args.input.as_deref(), args.dialect)?;
+    let engine = AnonymizerEngine::new(rules, String::new());
+    let options = RunOptions {
+        max_row_bytes: args.max_row_size.saturating_mul(1024 * 1024),
+        ..RunOptions::new(dialect)
+    };
+    let report = engine
+        .observe_dump(input, &options, &mut counts)
+        .map_err(|e| {
+            let status = match e.kind() {
+                io::ErrorKind::InvalidData => ExitStatus::Input,
+                _ => ExitStatus::Io,
+            };
+            Failure(status, format!("could not read the dump: {e}"))
+        })?;
+    for rule in &report.unused_rules {
+        warn!("{}", printable(&format!("no row read for the key {rule}")));
+    }
+
+    for table in counts.tables() {
+        let key = &table.key;
+        let line = format!(
+            "table `{}`: {} row(s), {} person(s) by `{}`, at most {} row(s) per person; \
+             ε = {:.4} per row, so at most {:.4} per person in this table",
+            key.table,
+            table.rows,
+            table.persons,
+            key.column,
+            table.most_rows_per_person,
+            key.epsilon_per_row,
+            table.most_rows_per_person as f64 * key.epsilon_per_row
+        );
+        println!("{}", printable(&line));
+        if table.null_keys > 0 {
+            let line = format!(
+                "table `{}`: {} row(s) with a NULL `{}` belong to no one known and are left out; \
+                 if they are one person's, that person spends up to {:.4} more",
+                key.table,
+                table.null_keys,
+                key.column,
+                table.null_keys as f64 * key.epsilon_per_row
+            );
+            warn!("{}", printable(&line));
+        }
+    }
+    let (most, persons) = counts.most_epsilon_per_person();
+    println!(
+        "per person, over these tables: ε at most {most:.4}, over {persons} person(s); \
+         T releases with fresh noise spend T times that"
+    );
+    Ok(())
 }
 
 /// `ghostdump init`: writes a starting rules file with every table and

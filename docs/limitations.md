@@ -4,7 +4,7 @@ What GhostDump does not do, or does only under conditions, in one place. Each it
 
 ## Privacy model
 
-* **One value is the unit of protection.** No strategy hides whether a row exists, how many rows a table has, their order, or the schema. A person in k rows spends k·Σε over the `dp_laplace` columns of a row, and T releases with fresh noise spend T·k·Σε; GhostDump sees neither k nor T, so it cannot account for them. Source: [guarantees](guarantees.md), P2 and the "Whole dump" row.
+* **One value is the unit of protection.** No strategy hides whether a row exists, how many rows a table has, their order, or the schema. A person in k rows spends k·Σε over the `dp_laplace` columns of a row, and T releases with fresh noise spend T·k·Σε. A masking run sees neither k nor T; `ghostdump persons` counts k in a second pass whose memory grows with the number of persons, and T stays with the publisher. Source: [guarantees](guarantees.md), P2 and [Counting the rows of each person](guarantees.md#counting-the-rows-of-each-person).
 * **A column without a rule is copied as it is**, and can re-identify a row whatever the ε of its other columns. Source: the guarantees table.
 * **At the budgets where relations between columns survive, rows can be found again.** A linkage attack on Adult, with seven quasi-identifiers masked, found 0.09% of the rows at ε = 1 per column, where a proved bound allows 9.4%, but 3.9% at ε = 5 and 6.5% at ε = 10, where the bound says nothing; without rules, 39%. Source: [linkage risk](experiments/risk.md).
 * **`hmac` is not differentially private.** Equal values give equal pseudonyms, which keeps joins and value frequencies; anyone with the secret can brute-force small domains (sequential IDs, CPF). Source: the guarantees table.

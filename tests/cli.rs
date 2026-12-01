@@ -1177,3 +1177,76 @@ fn estimate_corrects_the_shares_of_a_masked_dump() {
     let bins = run(&["estimate", "-c", RR_RULES, "--bins", "0"], None, b"");
     assert_eq!(bins.status.code(), Some(64));
 }
+
+/// `persons` counts the rows of each person over the tables it is given,
+/// prints the k of P2 and the most ε a person spends, never a value, and
+/// refuses to run when a table with ε-LDP rules has no key.
+#[test]
+fn persons_counts_the_rows_of_each_person() {
+    let directory = scratch("persons");
+    let rules = directory.join("rules.toml");
+    fs::write(
+        &rules,
+        "[tables.users]\ncolumns = [{ name = \"status\", strategy = \"randomized_response\", \
+         epsilon = 1.0, categories = [\"A\", \"B\"] }]\n\
+         [tables.orders]\ncolumns = [{ name = \"amount\", strategy = \"dp_laplace\", \
+         epsilon = 0.5, bounds = [0.0, 100.0], scale = 0 }]\n",
+    )
+    .unwrap();
+    let dump = b"CREATE TABLE users (id text, status text);\n\
+        INSERT INTO users VALUES ('ana@secret', 'A'), ('bia@secret', 'B');\n\
+        CREATE TABLE orders (id integer, user_id text, amount integer);\n\
+        INSERT INTO orders VALUES (1, 'ana@secret', 10), (2, 'ana@secret', 20), \
+        (3, 'ana@secret', 30), (4, 'bia@secret', 40), (5, NULL, 50);\n";
+    let run_with = |keys: &[&str]| {
+        let mut args = vec!["persons", "-c", path(&rules), "--dialect", "postgres"];
+        for key in keys {
+            args.extend(["--key", key]);
+        }
+        run(&args, None, dump)
+    };
+
+    let output = run_with(&["users.id", "orders.user_id"]);
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stdout
+            .contains("table `users`: 2 row(s), 2 person(s) by `id`, at most 1 row(s) per person"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "table `orders`: 5 row(s), 2 person(s) by `user_id`, at most 3 row(s) per person"
+        ),
+        "{stdout}"
+    );
+    // Ana: one row of users (1.0) and three of orders (3 × 0.5).
+    assert!(
+        stdout.contains("ε at most 2.5000, over 2 person(s)"),
+        "{stdout}"
+    );
+    assert!(
+        stderr(&output).contains("1 row(s) with a NULL `user_id`"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!stdout.contains("secret") && !stderr(&output).contains("secret"));
+
+    let missing = run_with(&["users.id"]);
+    assert_eq!(missing.status.code(), Some(64));
+    assert!(
+        stderr(&missing).contains("table(s) orders"),
+        "{}",
+        stderr(&missing)
+    );
+    assert_eq!(
+        run_with(&["users", "orders.user_id"]).status.code(),
+        Some(64)
+    );
+    assert_eq!(
+        run_with(&["users.id", "USERS.status", "orders.user_id"])
+            .status
+            .code(),
+        Some(64)
+    );
+}
