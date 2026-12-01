@@ -1070,3 +1070,48 @@ fn real_dumps_give_their_recorded_output() {
         }
     }
 }
+
+/// At startup, each ε-LDP column says what its rule leaves of a value, and a
+/// warning names the columns whose values are mostly noise: Laplace noise
+/// wider than the bounds, or randomized response that keeps less than half
+/// of the values.
+#[test]
+fn startup_summary_states_what_each_rule_leaves() {
+    let dump = b"INSERT INTO users (id, status, salary) VALUES (1, 'A', 5);\n";
+    let dp = run(&["-c", DP_RULES, "--dialect", "postgres"], None, dump);
+    let text = stderr(&dp);
+    assert!(dp.status.success(), "{text}");
+    assert!(
+        text.contains("utility: `users.salary`: noise of standard deviation 141421.36"),
+        "{text}"
+    );
+    assert!(
+        text.contains("warning: the noise of `users.salary`"),
+        "{text}"
+    );
+
+    let rr = run(&["-c", RR_RULES, "--dialect", "postgres"], None, dump);
+    let text = stderr(&rr);
+    assert!(
+        text.contains("the true category is kept with probability 0.5761"),
+        "{text}"
+    );
+    assert!(!text.contains("replaces most values"), "{text}");
+
+    let directory = scratch("utility_warnings");
+    let rules = directory.join("rules.toml");
+    fs::write(
+        &rules,
+        "[tables.users]\ncolumns = [{ name = \"status\", strategy = \"randomized_response\", \
+         epsilon = 0.5, categories = [\"A\", \"B\", \"C\", \"D\", \"E\"] }]\n",
+    )
+    .unwrap();
+    let low = run(&["-c", path(&rules), "--dialect", "postgres"], None, dump);
+    let text = stderr(&low);
+    assert!(low.status.success(), "{text}");
+    assert!(
+        text.contains("randomized response replaces most values of `users.status`"),
+        "{text}"
+    );
+    assert!(text.contains("ln(4) = 1.3863"), "{text}");
+}
