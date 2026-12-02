@@ -20,7 +20,7 @@ The dumps are built in memory: 20,000 rows shaped like the generator's `users` t
 
 ### Reference machine
 
-Cloud container, 4 vCPUs (Intel Xeon @ 2.10 GHz), 15 GB of memory, Linux 6.18, rustc 1.97, release profile. The machine is shared; its noise is measured in [controlled runs](#controlled-runs-stage-28): two copies of one binary differ by up to 4% in median time, and a single run varies by 4 to 8%. Criterion's intervals do not include that drift: `engine/insert/no_rules`, which hashes no value, came out 11% faster in a run minutes after the one before it, across the HMAC change of stage 2.8.
+Cloud container, 4 vCPUs (Intel Xeon @ 2.10 GHz), 15.7 GiB of memory, Linux 6.18, rustc 1.97, release profile. The machine is shared; its noise is measured in [controlled runs](#controlled-runs-stage-28): two copies of one binary differ by up to 4% in median time, and a single run varies by 4 to 8%. Criterion's intervals do not include that drift: `engine/insert/no_rules`, which hashes no value, came out 11% faster in a run minutes after the one before it, across the HMAC change of stage 2.8.
 
 ### Results (November 2026, commit `41fd2a1`)
 
@@ -182,7 +182,7 @@ GhostDump therefore uses mimalloc, whose heaps are per thread, as the global all
 
 Stage 2.8 of the [roadmap](roadmap.md) asked for a dedicated machine or a declared noise, 10^7 rows, CPU profiles, and a decision on the chunked parser taken with that data. There is no dedicated machine, so the noise of the shared one is measured and stated, builds are compared in alternation, run by run, and the comparisons that must not depend on the machine count instructions. Unless a table says otherwise, the runs are of commit `41fd2a1`, on the reference machine:
 
-* Cloud container, 4 vCPUs, Intel Xeon @ 2.10 GHz (family 6, model 207, with the SHA and AVX-512 extensions), 15 GB of memory and no swap, Linux 6.18, rustc 1.97, release profile.
+* Cloud container, 4 vCPUs, Intel Xeon @ 2.10 GHz (family 6, model 207, with the SHA and AVX-512 extensions), 15.7 GiB of memory and no swap, Linux 6.18, rustc 1.97, release profile.
 * The virtual machine exposes no hardware performance counters (`/sys/bus/event_source/devices` has no `cpu`), so instructions are counted with callgrind (valgrind 3.22) and profiles are sampled with perf 6.8 on the software event `cpu-clock`.
 * Dumps from `sql_generator.py` with seed 42; "rows" counts data rows, users plus orders (three per user). Output to `/dev/null`.
 
@@ -213,6 +213,7 @@ python3 scripts/bench_report.py pairs aa.csv
 * **Two copies of one binary differ by −3.7% to +0.6%, and every interval holds zero.** The intervals are 5 to 12 points wide: with 20 runs per build, a difference of a few percent is within the noise of this machine.
 * **A single run varies by 4 to 8%** (CV of the wall time), so one run against one run says nothing about differences of that size.
 * With one thread, CPU time varies as much as wall time; with three, less (CV 3–5% against 5–8%).
+* **Between days the machine drifts more than within one.** The build of commit 21deee6 ran `estimate` on the pg_dump output of 3,000,000 rows in 4.67–4.82 s in three runs on the day of stage 2.5, and in 3.72–3.95 s in five runs on 2 December 2026, about 20% less; its masking of that dump went from 4.5 s to a median of 3.91 s. Comparisons here alternate their runs within one session; absolute times from different days differ by more than the noise above ([raw runs](bench-results/2026-12-cost-rerun.csv)).
 
 ### Instructions per row
 
