@@ -8,9 +8,9 @@ Stage 1.3 of the [roadmap](../roadmap.md). GhostDump decides where a statement e
 
 1. runs in the real client on a scratch database: psql 16.15, mysql 8.0.46, sqlite3 3.45.1, with servers of the same versions;
 2. the values the database stored in `users.name` are read back: these are the secrets;
-3. GhostDump runs on the same script with a rule on `users.name` (`fixed`), and its output is searched for each secret.
+3. GhostDump runs on the same script with a rule on `users.name` (`fixed`); its output is searched for each secret, and loaded by the same client into another scratch database, whose `users.name` is read back.
 
-A case **leaks** when a stored value appears in the output, is **masked** when none does, and is **refused** when GhostDump stops with an error, which is the fail-closed outcome. Run it with:
+A case **leaks** when a stored value appears in the output, or is stored again when the output is loaded; it is **masked** when neither happens, and **refused** when GhostDump stops with an error, which is the fail-closed outcome. Loading finds a value that the output writes in another form: with a stand-in that copies its input (`--binary` set to a script that runs `cat`), 69 of the 73 cases leak, 6 of them only by loading (adjacent literals, `COPY` escapes, an `E''` string, a double-quoted string, a hexadecimal literal and a blob); the other 4 store no value, and test only that the script is read. The script also reports a masked case whose output stores fewer rows than the script, and any value other than the rule's that an output stores. Run it with:
 
 ```bash
 cargo build --release
@@ -30,7 +30,7 @@ PGHOST=/path/to/socket python3 scripts/client_framing.py
 
 | Build | Leaks | Masked | Refused |
 | --- | --- | --- | --- |
-| Before stage 1.3 (end of stage 1.2) | 22 | 44 | 7 |
+| Before stage 1.3 (end of stage 1.2, `42c1e7d`) | 22 | 44 | 7 |
 | Stage 1.3 | 0 | 47 | 26 |
 
 The 22 leaks, and what changed:
@@ -56,11 +56,29 @@ python3 scripts/client_framing.py --myanon path/to/myanon
 | Tool | Leaks | Masked | Refused |
 | --- | --- | --- | --- |
 | GhostDump | 0 | 21 | 13 |
-| myanon | 7 | 23 | 4 |
+| myanon | 8 | 23 | 3 |
 
-* **myanon leaks in 7 cases**: a value after `1--1` in the same row; an `INSERT` inside a version comment (`/*!40000 ... */`); an `INSERT` after a MariaDB comment (`/*M! ... */`) holding a quote; values with introducers (`_utf8mb4'...'`, `N'...'`, `_binary '...'`); names in double quotes under `ANSI_QUOTES`; a comment holding `;` between the table and `VALUES`; and `INSERT ... SET`.
-* **GhostDump refuses 13, and myanon masks 10 of them**: the client commands and changed settings that GhostDump refuses rather than follow (`\g`, `\G`, `\c`, `\!` after a statement, `character_set_client` and `sql_mode` changed through a name, a number, a variable or an expression). Refusing costs runs that myanon completes. myanon refuses 4: `\g` and `\G` ending an `INSERT`, `\d`, and a double-quoted string; GhostDump refuses the first and the third, and masks the others.
+* **myanon leaks in 8 cases**: a value after `1--1` in the same row; an `INSERT` inside a version comment (`/*!40000 ... */`); an `INSERT` after a MariaDB comment (`/*M! ... */`) holding a quote; values with introducers (`_utf8mb4'...'`, `N'...'`, `_binary '...'`); names in double quotes under `ANSI_QUOTES`; a comment holding `;` between the table and `VALUES`; `INSERT ... SET`; and a double-quoted string with escaped quotes, which it writes in clear before it stops with a parse error (exit status 1). Its output escapes those quotes, so only loading the output finds that leak: judged by the search alone, the case counted as refused.
+* **GhostDump refuses 13, and myanon masks 10 of them**: the client commands and changed settings that GhostDump refuses rather than follow (`\g`, `\G`, `\c`, `\!` after a statement, `character_set_client` and `sql_mode` changed through a name, a number, a variable or an expression). Refusing costs runs that myanon completes. myanon refuses 3: `\g` and `\G` ending an `INSERT`, and `\d`; GhostDump refuses the first and the third, and masks the second.
 * These are hand-written cases. On the real dumps written by mysqldump, the two tools give the same output ([benchmarks](../benchmarks.md#against-myanon)), and with a rule on a `blob` column, myanon masked the `_binary '...'` value mysqldump wrote for it.
+
+## The dialect guessed wrong
+
+GhostDump detects the dialect from the markers that pg_dump, mysqldump and sqlite3 write at the top of a dump. `--assume DIALECT` reads the cases of the other dialects as DIALECT, while each still runs in its own client:
+
+```bash
+python3 scripts/client_framing.py --assume postgres
+```
+
+| Read as | Cases | Leaks | Masked | Refused |
+| --- | --- | --- | --- | --- |
+| PostgreSQL | 46 for mysql and sqlite3 | 8 | 22 | 16 |
+| MySQL | 39 for psql and sqlite3 | 3 | 24 | 12 |
+| SQLite | 61 for psql and mysql | 19 | 30 | 12 |
+
+* **PostgreSQL is the guess that mattered**: it is what GhostDump assumed when it found no marker. Read as PostgreSQL, 8 of the 46 MySQL and SQLite cases leak: MySQL's `#` comments and `--` without a space that hold a quote or hide a statement, a version comment that holds an `INSERT`, and sqlite3's `#` lines, dot commands holding a quote, and comments that do not nest. Read as MySQL, one refused case (`pg COPY with escapes`) had already written part of a value, `SECRE`, which loading its output stores.
+* **On a real dump the guess leaked too.** The output of `mysqldump --compact --no-create-info --complete-insert --skip-quote-names` has no marker; read as PostgreSQL, its `\'` did not end a string where mysql ends it, and the names after it were written in clear, with exit status 0. With rules, GhostDump now refuses a dump without markers and asks for `--dialect` (`cli::an_undetected_dialect_is_refused_with_rules`); without rules it still warns and assumes PostgreSQL, and so do `check`, `init`, `estimate` and `persons`, which write no value of a row.
+* **The 30 real dumps of the corpus are detected but one.** With detection, 29 give their recorded output byte for byte; `sq-data-only`, sqlite3's `.dump --data-only`, has no marker and is refused, as it is with `--dialect sqlite`, because its rows name no columns.
 
 ## Limits
 
