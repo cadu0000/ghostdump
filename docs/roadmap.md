@@ -95,7 +95,7 @@ No closed scope. Candidate directions, each with the evidence that would justify
 | Joint randomized response over declared groups of columns | stage 2.2 shows a relevant loss of dependence between columns |
 | Local mechanisms for numbers other than Laplace | stage 2.1 shows the numeric error rules out important uses |
 | Shuffling in a window | the analysis in [future work](future-work.md) shows a gain for feasible windows |
-| Chunked parser and parallel reading | stage 2.8 confirmed the parser as the bottleneck with threads, on pg_dump's and mysqldump's output too, but on 4 vCPUs parallel reading can gain at most 17–31%: measure it on a machine with more cores |
+| Chunked parser and parallel reading | stage 2.8 confirmed the parser as the bottleneck with threads, on pg_dump's and mysqldump's output too, but on 4 vCPUs parallel reading can gain at most 17–32%: measure it on a machine with more cores |
 | A sequential parser that copies runs of bytes that change no state at once | it lowers the instructions per row of stage 2.8 without changing any output |
 | Other input formats and use as a library | there is demand |
 | A simple graphical interface for building rules | `init` and `check` are not enough |
