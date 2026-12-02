@@ -322,6 +322,31 @@ Raw runs in [bench-results/2026-11-real.csv](bench-results/2026-11-real.csv).
 * **Real dumps run at the speed of the generated ones of their format**: with every rule and one thread, pg_dump's in 5.13 s against 4.94 s for the generated COPY, mysqldump's in 6.78 s against 6.90 s for the generated INSERT. Lines of a megabyte cost nothing measurable.
 * **With three threads, every rule costs 2–9% over a copy without rules** (2.49 s against 2.44 s for mysqldump, 1.75 s against 1.61 s for pg_dump), and the reading thread is on the CPU 98% of the time.
 
+### Output size
+
+What a masked dump costs to store and to move: the four dumps of 3,000,000 rows above, the generated COPY and INSERT dumps and the real ones, masked with every rule (`full`, seed 1), measured as written and compressed with gzip at its default level; then the COPY dump with `full` less its four `hmac` rules (`no_hmac`), and with those four alone (`only_hmac`).
+
+```bash
+python3 scripts/output_size.py --out output-size.csv \
+    insert:postgres:insert/dump.sql:insert/full.toml mysqldump:mysql:mysqldump.sql:insert/full.toml \
+    copy:postgres:copy/dump.sql:copy/full.toml pg_dump:postgres:pg_dump.sql:copy/full.toml \
+    copy:postgres:copy/dump.sql:no_hmac.toml copy:postgres:copy/dump.sql:only_hmac.toml
+```
+
+Raw results in [bench-results/2026-12-output-size.csv](bench-results/2026-12-output-size.csv) (build `e85e09f`).
+
+| Dump | Rules | Input (MiB) | Output (MiB) | Change | Input, gzip (MiB) | Output, gzip (MiB) | Change |
+|---|---|---|---|---|---|---|---|
+| INSERT | `full` | 264.3 | 533.5 | +102% | 46.3 | 250.8 | +441% |
+| MYSQLDUMP | `full` | 250.0 | 519.2 | +108% | 46.2 | 248.4 | +438% |
+| COPY | `full` | 221.2 | 490.4 | +122% | 44.6 | 241.9 | +442% |
+| PG_DUMP | `full` | 221.2 | 490.4 | +122% | 44.6 | 241.9 | +442% |
+| COPY | `no_hmac` | 221.2 | 210.0 | −5% | 44.6 | 60.7 | +36% |
+| COPY | `only_hmac` | 221.2 | 501.6 | +127% | 44.6 | 225.7 | +406% |
+
+* **With every rule, a masked dump is about twice its input, and 5.4 times its input once both are compressed.**
+* **The keys make the difference.** `hmac` writes 64 hexadecimal digits for every key: its four rules alone add 127%, and compress far less than the keys they replace. Without them, the masked dump is 5% smaller than its input, but 36% larger compressed, as the synthetic values compress less than the generated ones.
+
 ### Against a parser that builds an AST
 
 The first paper contrasted streaming with parsers that build the syntax tree (AST) of the whole dump, whose memory grows with the input. To measure it, `scripts/ast_roundtrip` parses a dump with sqlparser 0.64.0, a general SQL parser for Rust, and prints it back, without masking anything: the least an AST-based masker does. With `whole` it keeps the AST of every statement until the input ends, as a parser of the whole file does; with `statement` it prints each statement once parsed. One run each, peak memory from GNU time (`%M`):
