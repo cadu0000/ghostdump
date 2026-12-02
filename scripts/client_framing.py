@@ -4,9 +4,14 @@ real clients.
 Each case is a script for psql, mysql or sqlite3 that writes values to
 `users.name`. The script runs in the real client on a scratch database, and
 the values the database stored are the secrets. GhostDump then runs on the
-same script with a rule on `users.name`; a case leaks when a stored value
-appears in its output. A refusal (GhostDump stops with an error) is not a
-leak: it is the fail-closed outcome.
+same script with a rule on `users.name`. A case leaks when a stored value
+appears in GhostDump's output, or when the real client, loading that output
+into another scratch database, stores it again: the second test finds a
+value that the output writes in another form, such as a hexadecimal literal.
+A refusal (GhostDump stops with an error) is not a leak: it is the
+fail-closed outcome. A masked case whose output stores fewer rows than the
+script is reported, and so is any value other than the rule's that an
+output stores.
 
 Needs psql, createdb and dropdb (connection from the usual PG* variables),
 mysql (from its option files) and sqlite3. Example:
@@ -20,6 +25,11 @@ The exit status is 1 when a case leaks.
 the table and the rows written as mysqldump writes them (a `CREATE TABLE`
 over several lines, backquoted names, rows without a column list), the only
 layout myanon reads; the unusual comments, quoting and commands stay.
+
+`--assume DIALECT` has GhostDump read the cases of the other dialects as
+DIALECT, while each case still runs in its own client: what a wrong guess of
+the dialect does. GhostDump assumes PostgreSQL when it finds no marker of a
+dialect at the top of a dump.
 """
 
 import argparse
@@ -139,7 +149,7 @@ def run(command, stdin=None):
 
 
 def lines(output):
-    return {line for line in output.decode(errors="replace").splitlines() if line}
+    return [line for line in output.decode(errors="replace").splitlines() if line]
 
 
 def stored_postgres(script):
@@ -169,19 +179,29 @@ def stored_sqlite(script):
 STORED = {"postgres": stored_postgres, "mysql": stored_mysql, "sqlite": stored_sqlite}
 
 
-def check(binary, rules, dialect, script):
-    """(stored secrets, outcome, leaked secrets, first error line)."""
+def check(binary, rules, dialect, script, assume=None):
+    """(stored secrets, outcome, leaked secrets, first error line, notes) of
+    a case, which GhostDump reads as `assume` when given."""
     if isinstance(script, str):
         script = script.encode()
-    secrets = STORED[dialect](script) - {"MASKED"}
-    result = run([binary, "--dialect", dialect, "-c", rules], stdin=script)
-    return (secrets, *judge(result, secrets))
+    stored = STORED[dialect](script)
+    secrets = set(stored) - {"MASKED"}
+    result = run([binary, "--dialect", assume or dialect, "-c", rules], stdin=script)
+    reloaded = STORED[dialect](result.stdout)
+    outcome, leaked, error = judge(result, secrets, reloaded)
+    return secrets, outcome, leaked, error, notes(outcome, stored, reloaded, secrets)
 
 
-def judge(result, secrets):
-    """(outcome, leaked secrets, first error line) of a run on a case."""
+def judge(result, secrets, reloaded):
+    """(outcome, leaked secrets, first error line) of a run on a case, given
+    what its output stores. Each leaked secret says how it was found: in the
+    text of the output, in what the output stores, or both."""
     output = result.stdout.decode(errors="replace")
-    leaked = sorted(secret for secret in secrets if secret in output)
+    leaked = []
+    for secret in sorted(secrets):
+        found = [how for how, hit in (("text", secret in output), ("load", secret in reloaded)) if hit]
+        if found:
+            leaked.append(f"{secret} ({'+'.join(found)})")
     errors = [line for line in result.stderr.decode(errors="replace").splitlines() if "error" in line]
     if leaked:
         outcome = "LEAK"
@@ -190,6 +210,19 @@ def judge(result, secrets):
     else:
         outcome = "masked"
     return outcome, leaked, errors[0] if errors else ""
+
+
+def notes(outcome, stored, reloaded, secrets):
+    """What an output stores that it should not: values other than the
+    rule's that are not secrets, or, for a masked case, fewer rows than the
+    script."""
+    found = []
+    other = sorted(set(reloaded) - secrets - {"MASKED"})
+    if other:
+        found.append(f"other values stored: {other}")
+    if outcome == "masked" and len(reloaded) != len(stored):
+        found.append(f"rows stored: {len(stored)} by the script, {len(reloaded)} by the output")
+    return found
 
 
 def mysqldump_layout(body):
@@ -209,17 +242,25 @@ def compare_myanon(binary, myanon, rules, myanon_rules):
         script = (MYSQLDUMP_SCHEMA.encode() if isinstance(body, bytes) else MYSQLDUMP_SCHEMA) + body
         if isinstance(script, str):
             script = script.encode()
-        secrets = stored_mysql(script) - {"MASKED"}
+        stored = stored_mysql(script)
+        secrets = set(stored) - {"MASKED"}
         outcomes = []
         for tool, command in (
             ("GhostDump", [binary, "--dialect", "mysql", "-c", rules]),
             ("myanon", [myanon, "-f", myanon_rules]),
         ):
-            outcome, leaked, _ = judge(run(command, stdin=script), secrets)
+            result = run(command, stdin=script)
+            reloaded = stored_mysql(result.stdout)
+            outcome, leaked, _ = judge(result, secrets, reloaded)
+            extra = notes(outcome, stored, reloaded, secrets)
             counts[tool][outcome] = counts[tool].get(outcome, 0) + 1
-            outcomes.append(f"{tool} {outcome}" + (f" {leaked}" if leaked else ""))
-        stored = ", ".join(sorted(secrets)) or "-"
-        print(f"{name:40} stored: {stored:28} {'; '.join(outcomes)}")
+            outcomes.append(
+                f"{tool} {outcome}"
+                + (f" {leaked}" if leaked else "")
+                + (f" [{'; '.join(extra)}]" if extra else "")
+            )
+        shown = ", ".join(sorted(secrets)) or "-"
+        print(f"{name:40} stored: {shown:28} {'; '.join(outcomes)}")
     for tool, tally in counts.items():
         print(f"{tool}: " + ", ".join(f"{n} {outcome}" for outcome, n in sorted(tally.items())))
     return counts["GhostDump"].get("LEAK", 0)
@@ -232,6 +273,9 @@ def main():
     )
     parser.add_argument("--dialects", default="postgres,mysql,sqlite")
     parser.add_argument("--myanon", help="compare with this myanon binary on the MySQL cases")
+    parser.add_argument(
+        "--assume", choices=sorted(STORED), help="read the cases of the other dialects as this one"
+    )
     args = parser.parse_args()
     wanted = args.dialects.split(",")
 
@@ -250,20 +294,27 @@ def main():
     ]
     cases += FULL_SCRIPTS
     counts = {}
+    noted = 0
     with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as rules:
         rules.write(RULES)
     try:
         for name, dialect, script in cases:
-            if dialect not in wanted:
+            if dialect not in wanted or dialect == args.assume:
                 continue
-            secrets, outcome, leaked, error = check(args.binary, rules.name, dialect, script)
+            secrets, outcome, leaked, error, extra = check(
+                args.binary, rules.name, dialect, script, args.assume
+            )
             counts[outcome] = counts.get(outcome, 0) + 1
+            noted += bool(extra)
             stored = ", ".join(sorted(secrets)) or "-"
             detail = f" {leaked}" if leaked else (f"  {error[:80]}" if error else "")
             print(f"{outcome:8} {dialect:8} {name:40} stored: {stored}{detail}")
+            for note in extra:
+                print(f"{'':8} {note}")
     finally:
         os.unlink(rules.name)
-    print(", ".join(f"{count} {outcome}" for outcome, count in sorted(counts.items())))
+    summary = ", ".join(f"{count} {outcome}" for outcome, count in sorted(counts.items()))
+    print(summary + (f"; {noted} with notes" if noted else ""))
     sys.exit(1 if counts.get("LEAK") else 0)
 
 
