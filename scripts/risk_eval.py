@@ -4,6 +4,8 @@
     python3 scripts/risk_eval.py --adult-dir adult/ --out risk.csv
     python3 scripts/risk_eval.py --summarize docs/bench-results/2026-12-risk.csv
 
+`--summarize` also reads a CSV compressed with gzip (`.csv.gz`).
+
 A dump holds, for each person, seven quasi-identifiers that GhostDump masks
 (`age` and `hours_per_week` with `dp_laplace` and the bounds [0, 100];
 `sex`, `race`, `workclass`, `education` and `relationship` with
@@ -54,6 +56,7 @@ Only the Python standard library is used.
 import argparse
 import bisect
 import csv
+import gzip
 import os
 import subprocess
 import math
@@ -297,7 +300,8 @@ def main():
     args = parser.parse_args()
 
     if args.summarize:
-        with open(args.summarize, newline="") as f:
+        opener = gzip.open if args.summarize.endswith(".gz") else open
+        with opener(args.summarize, "rt", newline="") as f:
             print_summary(list(csv.DictReader(f)))
         return
     if args.check_noise:
@@ -407,8 +411,8 @@ def print_summary(rows):
         values = [float(r["reidentified"]) for r in rows if (r["arm"], r["epsilon"]) == key]
         low, high = interval(values)
         print(
-            f"| {key[0]} | {key[1] or '—'} | {100 * statistics.fmean(values):.2f}% "
-            f"| [{100 * low:.2f}%, {100 * high:.2f}%] |"
+            f"| {key[0]} | {key[1] or '—'} | {100 * statistics.fmean(values):.4f}% "
+            f"| [{100 * low:.4f}%, {100 * high:.4f}%] |"
         )
 
 
