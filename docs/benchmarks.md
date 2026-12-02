@@ -347,6 +347,44 @@ Raw results in [bench-results/2026-12-output-size.csv](bench-results/2026-12-out
 * **With every rule, a masked dump is about twice its input, and 5.4 times its input once both are compressed.**
 * **The keys make the difference.** `hmac` writes 64 hexadecimal digits for every key: its four rules alone add 127%, and compress far less than the keys they replace. Without them, the masked dump is 5% smaller than its input, but 36% larger compressed, as the synthetic values compress less than the generated ones.
 
+### Randomized response by k and ε
+
+`randomized_response` draws a uniform candidate and keeps it at once if it is the true category, and with probability e^-ε otherwise: a declared category takes k / (1 + (k − 1) e^-ε) candidates on average, which grows to k as ε grows; a value outside the categories takes one. A dump of 1,000,000 rows of one category column, drawn uniformly from k declared ones, masked with one thread, in alternation with a copy without rules and a constant (`fixed`), 5 runs each after one warm-up (build `e85e09f`):
+
+```bash
+python3 scripts/rr_cost.py --out rr-cost.csv
+```
+
+Raw runs in [bench-results/2026-12-rr-cost.csv](bench-results/2026-12-rr-cost.csv). Median seconds for 1,000,000 values, and in brackets the candidates per value:
+
+| k | No rules | `fixed` | ε = 0.1 | ε = 0.5 | ε = 1 | ε = 2 | ε = 5 | ε = 10 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 0.08 | 0.15 | 0.23 (1.05) | 0.25 (1.24) | 0.29 (1.46) | 0.32 (1.76) | 0.35 (1.99) | 0.36 (2.00) |
+| 4 | 0.10 | 0.16 | 0.25 (1.08) | 0.29 (1.42) | 0.37 (1.90) | 0.52 (2.84) | 0.69 (3.92) | 0.70 (4.00) |
+| 16 | 0.11 | 0.17 | 0.27 (1.10) | 0.35 (1.58) | 0.50 (2.45) | 0.94 (5.28) | 2.28 (14.53) | 2.48 (15.99) |
+| 64 | 0.09 | 0.16 | 0.30 (1.10) | 0.39 (1.63) | 0.56 (2.65) | 1.17 (6.72) | 7.14 (44.93) | 9.97 (63.82) |
+
+* **The cost follows the candidates**: about 0.155 µs per candidate over the cost of `fixed` (least squares over the 24 cells). At ε ≤ 1 a value takes at most 2.65 candidates and 0.56 µs; at ε = 10 it takes nearly k, and 64 categories cost 10 µs per value, 60 times a constant.
+* **The time of a value depends on whether it is a declared category.** That is outside the [threat model](guarantees.md), which leaves out the time a run takes. A sampler that draws the true category with probability p, and otherwise one of the other k − 1, needs no rejection over the categories; it is not implemented.
+
+### Masking in a pipe
+
+What masking adds to the dump itself: pg_dump and mysqldump write the databases of the [real dumps](#real-dumps) (3,000,000 rows) to standard output, alone or through GhostDump with every rule (`full`), with one and with three masking threads, writing to `/dev/null`; wall time of the whole pipe, 5 runs each after one warm-up, in alternation (build `e85e09f`):
+
+```bash
+PGHOST=/var/run/postgresql python3 scripts/pipe_cost.py --pg-database bench \
+    --mysql-database bench --rules full.toml --out pipe.csv
+```
+
+Raw runs in [bench-results/2026-12-pipe.csv](bench-results/2026-12-pipe.csv).
+
+| Dump tool | Alone (s) | With GhostDump, 1 thread (s) | With GhostDump, 3 threads (s) |
+|---|---|---|---|
+| pg_dump | 1.28 | 4.91 (+284%) | 2.21 (+73%) |
+| mysqldump | 2.05 | 6.92 (+238%) | 3.77 (+84%) |
+
+* **GhostDump, not the dump tool, bounds the pipe.** pg_dump writes its 232 MB in 1.28 s; masking every rule takes longer, and with three threads the pipe takes 1.7 to 1.8 times as long as the dump alone. The dump tool, the database server and GhostDump's threads share the 4 vCPUs, so the pipe with three threads (2.21 s) is slower than GhostDump alone on the same dump read from a file (1.75 s, [real dumps](#real-dumps)).
+
 ### Against a parser that builds an AST
 
 The first paper contrasted streaming with parsers that build the syntax tree (AST) of the whole dump, whose memory grows with the input. To measure it, `scripts/ast_roundtrip` parses a dump with sqlparser 0.64.0, a general SQL parser for Rust, and prints it back, without masking anything: the least an AST-based masker does. With `whole` it keeps the AST of every statement until the input ends, as a parser of the whole file does; with `statement` it prints each statement once parsed. One run each, peak memory from GNU time (`%M`):
