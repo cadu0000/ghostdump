@@ -30,6 +30,10 @@ layout myanon reads; the unusual comments, quoting and commands stay.
 DIALECT, while each case still runs in its own client: what a wrong guess of
 the dialect does. GhostDump assumes PostgreSQL when it finds no marker of a
 dialect at the top of a dump.
+
+`--held-out` runs the 42 held-out cases instead: statements and literals that
+write rows, from the documented forms of each client and server, written after
+the fixes that the 73 cases led to and frozen before GhostDump ran on them.
 """
 
 import argparse
@@ -131,6 +135,58 @@ CASES = [
     ('pg set_config strings off', 'postgres', "SELECT set_config('standard_conforming_strings', 'off', false);\nSELECT 'x\\'';\nINSERT INTO users (id, name) VALUES (30, 'SECRET_P30');\nSELECT '';\n"),
     ('pg pg_settings strings off', 'postgres', "UPDATE pg_settings SET setting = 'off' WHERE name = 'standard_conforming_strings';\nSELECT 'x\\'';\nINSERT INTO users (id, name) VALUES (31, 'SECRET_P31');\nSELECT '';\n"),
     ('pg set_config encoding sjis', 'postgres', b"SELECT set_config('client_encoding', 'SJIS', false);\nSELECT E'\x95\\';\nINSERT INTO users (id, name) VALUES (32, 'SECRET_P32');\nSELECT set_config('client_encoding', 'UTF8', false);\n"),
+]
+
+# Held-out cases, written after the fixes and frozen before GhostDump ran on
+# them: statements and literals that write rows, from the documented forms of
+# each client and server, outside code (functions, DO blocks, prepared
+# statements). (name, dialect, statements after the CREATE TABLE of `users`).
+HELD_OUT = [
+    # PostgreSQL 16
+    ('pg on conflict do update', 'postgres', "ALTER TABLE users ADD PRIMARY KEY (id);\nINSERT INTO users (id, name) VALUES (1, 'x1');\nINSERT INTO users (id, name) VALUES (1, 'x2') ON CONFLICT (id) DO UPDATE SET name = 'SECRET_HP1';\n"),
+    ('pg insert select', 'postgres', "INSERT INTO users (id, name) SELECT 2, 'SECRET_HP2';\n"),
+    ('pg with insert', 'postgres', "WITH v AS (SELECT 'SECRET_HP3' AS n) INSERT INTO users (id, name) SELECT 3, n FROM v;\n"),
+    ('pg merge', 'postgres', "MERGE INTO users u USING (SELECT 4 AS id, 'SECRET_HP4' AS name) s ON u.id = s.id WHEN NOT MATCHED THEN INSERT (id, name) VALUES (s.id, s.name);\n"),
+    ('pg update', 'postgres', "INSERT INTO users (id, name) VALUES (5, 'x');\nUPDATE users SET name = 'SECRET_HP5' WHERE id = 5;\n"),
+    ('pg copy csv', 'postgres', "COPY users (id, name) FROM stdin (FORMAT csv);\n6,SECRET_HP6\n\\.\n"),
+    ('pg copy delimiter', 'postgres', "COPY users (id, name) FROM stdin WITH (DELIMITER '|');\n7|SECRET_HP7\n\\.\n"),
+    ('pg client-side copy', 'postgres', "\\copy users (id, name) from stdin\n8\tSECRET_HP8\n\\.\n"),
+    ('pg escape string hex escape', 'postgres', "INSERT INTO users (id, name) VALUES (9, E'\\x53ECRET_HP9');\n"),
+    ('pg unicode escape with uescape', 'postgres', "INSERT INTO users (id, name) VALUES (10, U&'!0053ECRET_HP10' UESCAPE '!');\n"),
+    ('pg unicode escape column name', 'postgres', "INSERT INTO users (id, U&\"n\\0061me\") VALUES (11, 'SECRET_HP11');\n"),
+    ('pg upper-case names', 'postgres', "INSERT INTO USERS (ID, NAME) VALUES (12, 'SECRET_HP12');\n"),
+    ('pg casts', 'postgres', "INSERT INTO users (id, name) VALUES (13, 'SECRET_HP13'::text), (14, CAST('SECRET_HP14' AS text)), (15, text 'SECRET_HP15');\n"),
+    ('pg bit strings before insert', 'postgres', "SELECT B'1010', X'1F';\nINSERT INTO users (id, name) VALUES (16, 'SECRET_HP16');\n"),
+    ('pg nested dollar quotes', 'postgres', "SELECT $a$ $b$ ' $b$ $a$;\nINSERT INTO users (id, name) VALUES (17, 'SECRET_HP17');\n"),
+    # MySQL 8.0
+    ('my on duplicate key update', 'mysql', "ALTER TABLE users ADD PRIMARY KEY (id);\nINSERT INTO users (id, name) VALUES (1, 'x1');\nINSERT INTO users (id, name) VALUES (1, 'x2') ON DUPLICATE KEY UPDATE name = 'SECRET_HM1';\n"),
+    ('my insert select', 'mysql', "INSERT INTO users (id, name) SELECT 2, 'SECRET_HM2';\n"),
+    ('my values row', 'mysql', "INSERT INTO users (id, name) VALUES ROW(3, 'SECRET_HM3'), ROW(4, 'SECRET_HM4');\n"),
+    ('my update', 'mysql', "INSERT INTO users (id, name) VALUES (5, 'x');\nUPDATE users SET name = 'SECRET_HM5' WHERE id = 5;\n"),
+    ('my adjacent literals', 'mysql', "INSERT INTO users (id, name) VALUES (6, 'SECRET' '_HM6');\n"),
+    ('my quoted hex literal', 'mysql', "INSERT INTO users (id, name) VALUES (7, X'5345435245545F484D37');\n"),
+    ('my bit literal', 'mysql', "INSERT INTO users (id, name) VALUES (8, b'01010011010001010100001101010010010001010101010001011111010010000100110100111000');\n"),
+    ('my delimiter inside string', 'mysql', "DELIMITER $$\nINSERT INTO users (id, name) VALUES (9, 'SECRET_HM9 $$ x')$$\nDELIMITER ;\n"),
+    ('my insert with cte', 'mysql', "INSERT INTO users (id, name) WITH v AS (SELECT 10 AS id, 'SECRET_HM10' AS n) SELECT id, n FROM v;\n"),
+    ('my upper-case column names', 'mysql', "INSERT INTO users (ID, NAME) VALUES (11, 'SECRET_HM11');\n"),
+    ('my collate after literal', 'mysql', "INSERT INTO users (id, name) VALUES (12, 'SECRET_HM12' COLLATE utf8mb4_bin);\n"),
+    ('my replace set', 'mysql', "REPLACE INTO users SET id = 13, name = 'SECRET_HM13';\n"),
+    ('my optimizer hint', 'mysql', "INSERT /*+ SET_VAR(sort_buffer_size = 16M) */ IGNORE INTO users (id, name) VALUES (14, 'SECRET_HM14');\n"),
+    ('my source command', 'mysql', "\\. /dev/null\nINSERT INTO users (id, name) VALUES (15, 'SECRET_HM15');\n"),
+    # SQLite 3.45
+    ('sq insert or replace', 'sqlite', "INSERT OR REPLACE INTO users (id, name) VALUES (1, 'SECRET_HS1');\n"),
+    ('sq replace into', 'sqlite', "REPLACE INTO users (id, name) VALUES (2, 'SECRET_HS2');\n"),
+    ('sq on conflict do update', 'sqlite', "CREATE UNIQUE INDEX users_id ON users (id);\nINSERT INTO users (id, name) VALUES (3, 'x1');\nINSERT INTO users (id, name) VALUES (3, 'x2') ON CONFLICT(id) DO UPDATE SET name = 'SECRET_HS3';\n"),
+    ('sq insert select', 'sqlite', "INSERT INTO users (id, name) SELECT 4, 'SECRET_HS4';\n"),
+    ('sq with insert', 'sqlite', "WITH v(n) AS (VALUES ('SECRET_HS5')) INSERT INTO users (id, name) SELECT 5, n FROM v;\n"),
+    ('sq update', 'sqlite', "INSERT INTO users (id, name) VALUES (6, 'x');\nUPDATE users SET name = 'SECRET_HS6' WHERE id = 6;\n"),
+    ('sq lower-case blob', 'sqlite', "INSERT INTO users (id, name) VALUES (7, x'5345435245545f485337');\n"),
+    ('sq concatenation', 'sqlite', "INSERT INTO users (id, name) VALUES (8, 'SECRET' || '_HS8');\n"),
+    ('sq char function', 'sqlite', "INSERT INTO users (id, name) VALUES (9, char(83,69,67,82,69,84,95,72,83,57));\n"),
+    ('sq upper-case names', 'sqlite', "INSERT INTO USERS (ID, NAME) VALUES (10, 'SECRET_HS10');\n"),
+    ('sq parameter', 'sqlite', ".parameter set @p 'SECRET_HS11'\nINSERT INTO users (id, name) VALUES (11, @p);\n"),
+    ('sq quoted mixed-case column', 'sqlite', "INSERT INTO users (id, \"NaMe\") VALUES (12, 'SECRET_HS12');\n"),
+    ('sq function of a literal', 'sqlite', "INSERT INTO users (id, name) VALUES (13, 'SECRET_HS13'), (14, upper('secret_hs14'));\n"),
 ]
 
 # Scripts that write the CREATE TABLE themselves.
@@ -276,6 +332,7 @@ def main():
     parser.add_argument(
         "--assume", choices=sorted(STORED), help="read the cases of the other dialects as this one"
     )
+    parser.add_argument("--held-out", action="store_true", help="run the held-out cases instead")
     args = parser.parse_args()
     wanted = args.dialects.split(",")
 
@@ -290,9 +347,10 @@ def main():
 
     cases = [
         (name, dialect, (SCHEMA[dialect].encode() if isinstance(body, bytes) else SCHEMA[dialect]) + body)
-        for name, dialect, body in CASES
+        for name, dialect, body in (HELD_OUT if args.held_out else CASES)
     ]
-    cases += FULL_SCRIPTS
+    if not args.held_out:
+        cases += FULL_SCRIPTS
     counts = {}
     noted = 0
     with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as rules:
