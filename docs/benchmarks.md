@@ -332,20 +332,21 @@ cargo build --release --manifest-path scripts/ast_roundtrip/Cargo.toml
     < dump.sql > /dev/null
 ```
 
-Raw results in [bench-results/2026-11-ast.csv](bench-results/2026-11-ast.csv); GhostDump's times are the medians of the runs above, on the same dumps.
+The rows of 3,000,000 rows are the medians of five runs of each, sqlparser and GhostDump in alternation, on 2 December 2026, with the build of commit e85e09f ([bench-results/2026-12-ast-rerun.csv](bench-results/2026-12-ast-rerun.csv)); the memory of the tree varied by less than 1 MiB between runs. The rows of 300,000 rows are single runs of November 2026 ([bench-results/2026-11-ast.csv](bench-results/2026-11-ast.csv)), against GhostDump's medians of the runs above.
 
 | Dump | Rows | Size | AST, `whole` | AST, `statement` | GhostDump, no rules | GhostDump, every rule |
 | --- | --- | --- | --- | --- | --- | --- |
 | INSERT | 300,000 | 26 MiB | 1.79 s, 638 MiB | 2.01 s, 59 MiB | 0.26 s, 4.6 MiB | 0.69 s, 4.7 MiB |
-| INSERT | 3,000,000 | 264 MiB | 19.50 s, 6,127 MiB | 16.97 s, 59 MiB | 2.66 s, 4.7 MiB | 6.90 s, 4.7 MiB |
-| mysqldump | 3,000,000 | 250 MiB | 18.59 s, 6,118 MiB | 16.21 s, 56 MiB | 2.44 s, 4.7 MiB | 6.78 s, 4.7 MiB |
+| INSERT | 3,000,000 | 264 MiB | 20.98 s, 6,126 MiB | 15.46 s, 58 MiB | 2.75 s, 4.7 MiB | 6.89 s, 4.8 MiB |
+| mysqldump | 3,000,000 | 250 MiB | 20.64 s, 6,117 MiB | 14.79 s, 55 MiB | 2.54 s, 4.7 MiB | 6.79 s, 4.8 MiB |
 | COPY | 300,000 | 22 MiB | 0.15 s, 74 MiB | 0.15 s, 65 MiB | 0.16 s, 4.7 MiB | 0.44 s, 4.7 MiB |
-| COPY | 3,000,000 | 221 MiB | 1.75 s, 559 MiB | 1.52 s, 450 MiB | 1.58 s, 4.7 MiB | 4.94 s, 4.7 MiB |
-| pg_dump | 3,000,000 | 221 MiB | 1.60 s, 558 MiB | 1.66 s, 451 MiB | 1.61 s, 4.7 MiB | 5.13 s, 4.7 MiB |
+| COPY | 3,000,000 | 221 MiB | 1.73 s, 559 MiB | 1.53 s, 449 MiB | 1.60 s, 4.7 MiB | 4.77 s, 4.9 MiB |
+| pg_dump | 3,000,000 | 221 MiB | 1.57 s, 558 MiB | 1.61 s, 450 MiB | 1.59 s, 4.7 MiB | 4.68 s, 4.9 MiB |
 
 * **The AST of a whole INSERT dump takes 23 to 25 times the dump's size** (6.0 GiB for 264 MiB) and grows with it, about ten times from 300,000 to 3,000,000 rows. GhostDump's peak is the same at both sizes.
-* **One statement at a time bounds the AST by the largest statement, and a COPY block is one statement**: 59 MiB on INSERT at both sizes, but 450 MiB on COPY at 3,000,000 rows, where each block holds a whole table.
-* **Parsing and printing alone, one statement at a time, take 6.4 to 6.6 times as long as GhostDump's copy of an INSERT dump**, and 2.4 to 2.5 times as long as GhostDump with every rule. On COPY, sqlparser keeps the fields of data rows as strings without parsing them as SQL, and is as fast as GhostDump's copy.
+* **One statement at a time bounds the AST by the largest statement, and a COPY block is one statement**: 55 to 59 MiB on INSERT, but about 450 MiB on COPY at 3,000,000 rows, where each block holds a whole table.
+* **Parsing and printing alone, one statement at a time, take 5.6 to 5.8 times as long as GhostDump's copy of an INSERT dump**, and 2.2 times as long as GhostDump with every rule (same session, in alternation).
+* **The build of commit e85e09f peaks 0.2 MiB above that of 41fd2a1** with every rule on the COPY dump: 4,936–5,048 KiB against 4,716–4,820 KiB, three runs of each in alternation (`/usr/bin/time -f "%e s %M KiB" ghostdump --dialect postgres -c full.toml -i dump.sql -o /dev/null`). Other sizes were not measured with that build. On COPY, sqlparser keeps the fields of data rows as strings without parsing them as SQL, and is as fast as GhostDump's copy.
 * **sqlparser rejects statements that the dump tools write**: the `\restrict` and `\unrestrict` meta-commands of pg_dump 16.15 and mysqldump 8.0.46's `/*!40000 ALTER TABLE ... DISABLE KEYS */`. An AST-based masker needs a way around them; this program copies them as they are.
 
 This is one parser, not every AST-based tool; the sizes depend on how a parser represents values.
