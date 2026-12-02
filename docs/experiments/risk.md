@@ -61,6 +61,20 @@ The run took 3 minutes. Raw results, one row per target: [2026-12-risk.csv](../b
 
 Predicting the majority income for everyone is right for 76.1% of the records.
 
+Rows found, over all the targets, with a 95% interval: a percentile bootstrap (10,000 resamples), or, where none was found, the Clopper–Pearson bound.
+
+| Arm | ε per column | Reidentified | 95% interval |
+| --- | --- | --- | --- |
+| ldp | 0.1 | 0.00% | [0.00%, 0.25%] |
+| ldp | 0.5 | 0.00% | [0.00%, 0.25%] |
+| ldp | 1.0 | 0.09% | [0.00%, 0.24%] |
+| ldp | 2.0 | 0.20% | [0.00%, 0.47%] |
+| ldp | 5.0 | 3.91% | [2.94%, 4.91%] |
+| ldp | 10.0 | 6.50% | [5.28%, 7.74%] |
+| copy | — | 38.94% | [37.33%, 40.61%] |
+
+With none found among 1,500 targets, the attack's success is bounded only below 0.25%: above the bound of P6 at ε = 0.1 (0.017%) and near it at ε = 0.5 (0.28%). At those budgets the experiment cannot test the bound; only from ε = 1 on is the bound above what 1,500 targets can resolve.
+
 ## What it means
 
 * **Without rules, the seven quasi-identifiers find the row of 39% of the targets**, and put it among 10 rows for 89%. This is the re-identification by quasi-identifiers that k-anonymity was proposed against (Sweeney, 2002).

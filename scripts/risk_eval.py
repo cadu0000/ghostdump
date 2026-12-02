@@ -397,6 +397,32 @@ def print_summary(rows):
         )
     print(f"\nPredicting the majority income for everyone is right for {100 * majority:.1f}% of the records.")
 
+    print(
+        "\nRows found, over all the targets, with a 95% interval: a percentile bootstrap "
+        "(10,000 resamples), or, where none was found, the Clopper–Pearson bound.\n"
+    )
+    print("| Arm | ε per column | Reidentified | 95% interval |")
+    print("| --- | --- | --- | --- |")
+    for key in sorted(info, key=order):
+        values = [float(r["reidentified"]) for r in rows if (r["arm"], r["epsilon"]) == key]
+        low, high = interval(values)
+        print(
+            f"| {key[0]} | {key[1] or '—'} | {100 * statistics.fmean(values):.2f}% "
+            f"| [{100 * low:.2f}%, {100 * high:.2f}%] |"
+        )
+
+
+def interval(values, resamples=10_000, seed=1):
+    """95% interval of the mean of `values`, each a target's share of a right
+    guess: a percentile bootstrap, or, when no target was found, the
+    Clopper–Pearson bound for none of `len(values)`."""
+    n = len(values)
+    if not any(values):
+        return 0.0, 1 - 0.025 ** (1 / n)
+    rng = random.Random(seed)
+    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
+    return means[round(0.025 * resamples) - 1], means[round(0.975 * resamples) - 1]
+
 
 if __name__ == "__main__":
     main()
