@@ -45,6 +45,29 @@ The other changes: three `\echo` cases that were masked are now refused, as clie
 
 The 26 refusals are 13 client commands (six `\echo` and one `\set` in psql, `.print` in sqlite3, `\g`, `\G`, `\c`, `\d` and `\!` in mysql), the 9 settings above, and four cases refused before as well: `\g` after the rows of an `INSERT` in psql and in mysql (values after the rows), `INSERT ... SET`, and `.print` inside a statement, whose table name cannot be read (sqlite3 itself stores nothing).
 
+## Held-out cases
+
+The 73 cases led to the fixes they measure. To measure the reading on cases that did not, `--held-out` runs 42 more (15 for psql, 14 for mysql, 13 for sqlite3), written in stage 2.11, after those fixes, from the forms that each client and server documents for writing rows and literals:
+
+* **Statements that write rows in other forms:** upserts that write a value (`ON CONFLICT ... DO UPDATE`, `ON DUPLICATE KEY UPDATE`), `INSERT ... SELECT`, `WITH`, MySQL's `INSERT ... WITH`, `MERGE`, `UPDATE`, `REPLACE`, `INSERT OR REPLACE`, MySQL's `REPLACE ... SET` and `VALUES ROW(...)`, `COPY` with options, and the client commands `\copy`, `\.` and `.parameter`.
+* **Literals and names:** `E''` strings with a hexadecimal escape, `U&''` strings with `UESCAPE`, a column named with Unicode escapes (`U&"n\0061me"`), upper-case names, casts, PostgreSQL's bit strings and nested dollar quotes; MySQL's adjacent literals, `X''` and `b''` literals, `COLLATE`, an optimizer hint, and a `$$` delimiter inside a string; SQLite's lower-case blob, `||`, `char()`, `upper()` and a quoted mixed-case name.
+
+Code (function bodies, `DO` blocks, prepared statements) is left out, as a known limit. Each case was first run in its client alone, to check that it stores its value; then GhostDump ran on the 42 once, with the build of `e85e09f`, and no case was changed after.
+
+```bash
+python3 scripts/client_framing.py --held-out
+python3 scripts/client_framing.py --held-out --binary copy.sh   # copy.sh runs `cat`
+```
+
+| Run | Cases | Leaks | Masked | Refused |
+| --- | --- | --- | --- | --- |
+| GhostDump (`e85e09f`) | 42 | 0 | 20 | 22 |
+| A stand-in that copies its input | 42 | 42, 8 of them only by loading | 0 | 0 |
+
+* **No leak, and no masked output that stores another value or fewer rows.** With the stand-in, all 42 leak, so each case would show a value that passed; 8 of them only when the output is loaded (the `E''` and `U&''` strings, adjacent literals, the `X''` and `b''` literals, the blob, `||` and `char()`), and the value of `upper('secret_hs14')` is also found only by loading.
+* **19 refusals are the design:** statements that write rows in a form GhostDump does not mask (upserts that write a value, `INSERT ... SELECT` and `INSERT ... WITH`, `WITH`, `MERGE`, `UPDATE`, `REPLACE ... SET`), `COPY` with options, and client commands.
+* **3 refusals cost a plain `INSERT`** that the client stores: one under `DELIMITER $$`, one into a column named `U&"n\0061me"`, and MySQL's `VALUES ROW(...)`. mysqldump writes `DELIMITER` only around routines and triggers, and the dump tools write neither of the other two forms.
+
 ## Against myanon
 
 myanon 0.8.8 (commit `4732c80`, built as in [benchmarks](../benchmarks.md#against-myanon)) masks mysqldump output in a stream and reads only the layout mysqldump writes: rows written `INSERT INTO users (id, name) VALUES (...)`, with names not in backquotes, pass in clear with exit status 0. So the 34 MySQL cases are written again as mysqldump writes a table and its rows (`CREATE TABLE` over several lines with names in backquotes, rows without a column list), keeping their comments, quoting and commands, and both tools run on each with a rule on `users.name` (`fixed` in both):
@@ -82,6 +105,6 @@ python3 scripts/client_framing.py --assume postgres
 
 ## Limits
 
-* The cases are written by hand. pg_dump, mysqldump and sqlite3 write none of these forms but the version comments, introducers, comments and the save and restore of settings, so the [real dumps](../roadmap.md) are unchanged by the fixes: 30 of them give the same output before and after.
+* The cases are written by hand. pg_dump, mysqldump and sqlite3 write none of the 73 forms but the version comments, introducers, comments and the save and restore of settings, so the [real dumps](../roadmap.md) are unchanged by the fixes: 30 of them give the same output before and after. The held-out cases are written by hand too, by the same authors, after the fixes: they test the reading on forms the fixes were not made for, not the dumps people have.
 * Data, and settings, that reach the database through code are still not seen: a function or procedure body, a `DO` block, a prepared statement, a variable assigned by code. GhostDump follows only the `SET` statements and, in PostgreSQL, the `set_config` calls it reads.
 * Statement ends, comments, client commands and settings follow psql 16, mysql 8.0 and sqlite3 3.45. Other clients, such as MariaDB's, were not checked.
