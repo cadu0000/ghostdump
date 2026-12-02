@@ -101,7 +101,7 @@ fn run(args: &Args, secret_on_command_line: bool) -> Result<(), Failure> {
         None => Box::new(input),
     };
     let mut input = BufReader::with_capacity(64 * 1024, input);
-    let dialect = resolve_dialect(args.dialect, &mut input)?;
+    let dialect = resolve_dialect(args.dialect, &mut input, config.tables.is_empty())?;
     // --dry-run writes nothing, so it does not even open the output file.
     let output_path = if args.dry_run {
         None
@@ -465,7 +465,9 @@ fn open_dump(
     let input = InputSource::new(path.map(Path::to_path_buf))
         .map_err(|e| Failure::io("could not open the input", e))?;
     let mut input = BufReader::with_capacity(64 * 1024, input);
-    let dialect = resolve_dialect(choice, &mut input)?;
+    // These subcommands write names, counts and estimates, never a value of
+    // a row, so a wrong guess cannot leak one.
+    let dialect = resolve_dialect(choice, &mut input, true)?;
     Ok((input, dialect))
 }
 
@@ -692,7 +694,16 @@ fn progress_bar(input: Option<&Path>) -> ProgressBar {
     bar
 }
 
-fn resolve_dialect(choice: DialectArg, input: &mut impl BufRead) -> Result<SqlDialect, Failure> {
+/// The dialect given on the command line, or detected from the first bytes of
+/// the input. Without markers to detect, PostgreSQL is assumed only if
+/// `may_guess`: a masking run with rules must not guess, because a dump read
+/// with the wrong dialect can end a string where its client does not, and
+/// write a value in clear.
+fn resolve_dialect(
+    choice: DialectArg,
+    input: &mut impl BufRead,
+    may_guess: bool,
+) -> Result<SqlDialect, Failure> {
     let dialect = match choice {
         DialectArg::Postgres => SqlDialect::Postgres,
         DialectArg::Mysql => SqlDialect::Mysql,
@@ -702,10 +713,22 @@ fn resolve_dialect(choice: DialectArg, input: &mut impl BufRead) -> Result<SqlDi
             let prefix = input
                 .fill_buf()
                 .map_err(|e| Failure::io("could not read the input", e))?;
-            detect_dialect(prefix).unwrap_or_else(|| {
-                warn!("could not detect the SQL dialect; assuming PostgreSQL (use --dialect)");
-                SqlDialect::Postgres
-            })
+            match detect_dialect(prefix) {
+                Some(dialect) => dialect,
+                None if may_guess => {
+                    warn!("could not detect the SQL dialect; assuming PostgreSQL (use --dialect)");
+                    SqlDialect::Postgres
+                }
+                None => {
+                    return Err(Failure(
+                        ExitStatus::Input,
+                        "could not detect the SQL dialect of the dump, and with rules GhostDump \
+                         does not guess it: read with the wrong dialect, a value can pass in \
+                         clear. Give it with --dialect postgres, mysql or sqlite."
+                            .into(),
+                    ));
+                }
+            }
         }
     };
     debug!("dialect: {dialect:?}");
