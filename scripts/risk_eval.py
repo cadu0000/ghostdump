@@ -259,7 +259,7 @@ def check_noise(binary, seeds, workdir):
     pooled = Counter()
     for seed in seeds:
         out = subprocess.run(
-            [str(binary), "-c", str(rules_file), "-i", str(dump), "--seed", str(seed)],
+            [str(binary), "--dialect", "postgres", "-c", str(rules_file), "-i", str(dump), "--seed", str(seed)],
             check=True,
             capture_output=True,
             text=True,

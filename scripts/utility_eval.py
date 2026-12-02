@@ -149,8 +149,10 @@ def mask(binary, dump, rules, seed, workdir, table="users"):
     rules_file = workdir / "rules.toml"
     rules_file.write_text(f"[tables.{table}]\ncolumns = [\n{listed}]\n")
     out = workdir / "masked.sql"
+    # The dumps written here have no header to detect the dialect from.
     subprocess.run(
-        [str(binary), "-c", str(rules_file), "-i", str(dump), "-o", str(out), "--seed", str(seed)],
+        [str(binary), "--dialect", "postgres", "-c", str(rules_file), "-i", str(dump), "-o", str(out),
+         "--seed", str(seed)],
         check=True,
         env=dict(os.environ, GHOSTDUMP_LOG="error"),
     )
