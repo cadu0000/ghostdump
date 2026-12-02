@@ -65,20 +65,43 @@ Rows found, over all the targets, with a 95% interval: a percentile bootstrap (1
 
 | Arm | ε per column | Reidentified | 95% interval |
 | --- | --- | --- | --- |
-| ldp | 0.1 | 0.00% | [0.00%, 0.25%] |
-| ldp | 0.5 | 0.00% | [0.00%, 0.25%] |
-| ldp | 1.0 | 0.09% | [0.00%, 0.24%] |
-| ldp | 2.0 | 0.20% | [0.00%, 0.47%] |
-| ldp | 5.0 | 3.91% | [2.94%, 4.91%] |
-| ldp | 10.0 | 6.50% | [5.28%, 7.74%] |
-| copy | — | 38.94% | [37.33%, 40.61%] |
+| ldp | 0.1 | 0.0000% | [0.0000%, 0.2456%] |
+| ldp | 0.5 | 0.0000% | [0.0000%, 0.2456%] |
+| ldp | 1.0 | 0.0889% | [0.0000%, 0.2444%] |
+| ldp | 2.0 | 0.2000% | [0.0000%, 0.4667%] |
+| ldp | 5.0 | 3.9095% | [2.9429%, 4.9095%] |
+| ldp | 10.0 | 6.4967% | [5.2800%, 7.7433%] |
+| copy | — | 38.9354% | [37.3294%, 40.6054%] |
 
-With none found among 1,500 targets, the attack's success is bounded only below 0.25%: above the bound of P6 at ε = 0.1 (0.017%) and near it at ε = 0.5 (0.28%). At those budgets the experiment cannot test the bound; only from ε = 1 on is the bound above what 1,500 targets can resolve.
+With none found among 1,500 targets, the attack's success is bounded only below 0.25%: above the bound of P6 at ε = 0.1 (0.017%) and near it at ε = 0.5 (0.28%). At those budgets this run cannot test the bound; the next section can.
+
+## More targets at small budgets
+
+With 1,500 targets, the run above cannot test the bound at ε = 0.1 and 0.5. Finding none of n targets bounds the attack's success below 1 − 0.025^(1/n) at 95%, which is under the bound of P6 at ε = 0.1 (0.017%) only from about 21,500 targets. A second run, with the build of `e85e09f`, attacks 15,000 targets in each of 3 repetitions, on the same 3 samples of Adult as above, 45,000 targets per budget; it took 29 minutes, and its summary, whose bootstrap runs in pure Python, 5 more:
+
+```bash
+python3 scripts/risk_eval.py --adult-dir adult/ --epsilons 0.1,0.5 --targets 15000 \
+    --out docs/bench-results/2026-12-risk-45k.csv && gzip -9 -n docs/bench-results/2026-12-risk-45k.csv
+python3 scripts/risk_eval.py --summarize docs/bench-results/2026-12-risk-45k.csv.gz
+```
+
+Raw results, one row per target: [2026-12-risk-45k.csv.gz](../bench-results/2026-12-risk-45k.csv.gz).
+
+| Arm | ε per column | ε per row | Rows found, of 45,000 | Reidentified | 95% interval | Bound | In the top 10 | Income right | Without the target's row |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ldp | 0.1 | 0.7 | 1.5 | 0.0033% | [0.0000%, 0.0089%] | 0.017% | 0.036% | 76.2% | 76.2% |
+| ldp | 0.5 | 3.5 | 3.5 | 0.0078% | [0.0011%, 0.0167%] | 0.28% | 0.064% | 76.2% | 76.2% |
+| copy | — | ∞ | 17,866 | 39.7028% | [39.3949%, 40.0112%] | — | 89.3% | 93.5% | 87.6% |
+
+A row found counts 1/m when the guess is a tie among m rows, the true one among them: at ε = 0.1, two targets made up the 1.5, and at ε = 0.5 four made up the 3.5.
+
+* **The experiment now tests the bound at both budgets, and the attack stays under it.** At ε = 0.1 the upper end of the interval, 0.0089%, is below the bound of P6, 0.017%; at ε = 0.5, 0.0167% is far below 0.28%. A guess at random finds the row with probability 0.002%: at ε = 0.1 the attack does about as well as chance.
+* **The copy arm agrees with the first run**: 39.7% of 45,000 targets against 38.9% of 1,500.
 
 ## What it means
 
 * **Without rules, the seven quasi-identifiers find the row of 39% of the targets**, and put it among 10 rows for 89%. This is the re-identification by quasi-identifiers that k-anonymity was proposed against (Sweeney, 2002).
-* **At ε = 1 per column or less, the attack finds almost no one.** At ε = 1, where a row spends 7, it found the row of 0.09% of the targets, about 1 in 1,100, where the bound allows 9.4%; at ε = 0.5 and 0.1, none of 1,500. The weight it gives the true row, 0.00004 at ε = 1, is twice that of a row at random; the bound would allow e^7 ≈ 1,100 times.
+* **At ε = 1 per column or less, the attack finds almost no one.** At ε = 1, where a row spends 7, it found the row of 0.09% of the targets, about 1 in 1,100, where the bound allows 9.4%; at ε = 0.5 and 0.1, none of 1,500, and 3.5 and 1.5 of 45,000 in the [second run](#more-targets-at-small-budgets). The weight it gives the true row, 0.00004 at ε = 1, is twice that of a row at random; the bound would allow e^7 ≈ 1,100 times.
 * **From ε = 2 per column, the bound says nothing, and the attack finds more.** e^14 already exceeds the number of rows. The attack found 0.2% of the targets at ε = 2, 3.9% at ε = 5 and 6.5% at ε = 10, and the top 10 held the row for 20% and 29% at ε = 5 and 10. ε = 5 is where the [utility evaluation](utility.md#several-columns) finds the relations between columns usable; there, what protects a row is what this experiment measures, not the bound.
 * **What the attack learns about the income comes from the other rows.** At ε = 2 or less, its prediction is the majority income. At ε = 5 and 10 it is right for 85% and 86% of the targets, and 85.1% and 85.7% without the target's own row: the masked dump still says how income goes with age, education or relationship, which is the utility it is kept for, and which no masking of one row can hide. The target's own row adds 0.3 and 0.7 points; without rules it adds 6.1.
 
