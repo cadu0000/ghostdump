@@ -54,6 +54,7 @@ A masked dump keeps its structure, but loads and joins only where each rule's ou
 * **`hmac` needs a text column of 64 characters or more.** Its pseudonym is 64 hexadecimal digits: PostgreSQL and SQLite reject it in an integer key, and MySQL, under the `sql_mode` that mysqldump sets, keeps its leading decimal digits with only a warning, so different persons can share a key. In a text key, `hmac` keeps every join.
 * **`dp_laplace` needs `clamp_output` where a constraint bounds the column.** Without it, noisy values fall outside the bounds (a negative salary), and a `CHECK` rejects them: PostgreSQL and MySQL reject the whole table. Clamping the output is post-processing and spends no privacy, but `ghostdump estimate` assumes noise that was not clamped.
 * **`faker_email` repeats**: 1,790 distinct addresses for 2,000 rows, 5,990 for 10,000. On a `UNIQUE` column, PostgreSQL loads the rows without the index, MySQL rejects the table, and sqlite3 the repeated rows. `faker_name` repeats less (9,969 of 10,000); `fake_credit_card` and `random_uuid` did not repeat.
+* **`hmac` doubles the size of a dump with many keys.** On the dumps of 3,000,000 rows of the [benchmarks](benchmarks.md#output-size), its four rules alone add 127%, and 406% once both are compressed with gzip, as its pseudonyms compress far less than the keys they replace.
 
 ## Utility
 
