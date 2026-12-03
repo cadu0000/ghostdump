@@ -31,7 +31,7 @@ All 20 statements hold:
 
 ## What it means
 
-* **Triggers do not undo the masking** of the dumps the tools write: each writes a table's triggers after its rows, so loading the dump fires none of them, and they fire afterwards on new rows. A trigger that does fire, in a dump written by hand, fires on the masked values.
+* **Triggers do not undo the masking** of the dumps the tools write: each writes a table's triggers after its rows, so loading the dump fires none of them, and they fire afterwards on new rows. Their sources show it for every trigger, not only for this table: pg_dump puts triggers in the section after the data; mysqldump 8.0.46 calls `dump_triggers_for_table` after `dump_table` for each table (`client/mysqldump.cc`); and the `.dump` of sqlite3 3.45.1 writes indexes, triggers and views after every table and its rows (`src/shell.c.in`). A trigger that does fire, in a dump written by hand, fires on the masked values.
 * **Generated columns are safe**: none of the three tools dumps their values, and the database computes them again from the masked values.
 * **What a trigger leaves behind is data.** A table that a trigger filled in production, such as an audit log, holds copies of the values it logged and arrives in the dump as rows of its own. Without a rule, those rows pass in clear. `ghostdump check` lists the tables copied as they are; `ghostdump init` suggests rules from column names.
 * **Literals in code pass in clear.** In 6 of the 30 [real dumps](../../tests/corpus/README.md), a name of a column with a rule is written as a literal in the body of a trigger (`sq-default`, `sq-rowids`), a procedure (`my3-routines`) or a function (`pg3-*`), and GhostDump's output keeps it.
