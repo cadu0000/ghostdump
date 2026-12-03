@@ -38,6 +38,7 @@ const QUALIFIED_RULES: &str = concat!(
     "/tests/fixtures/qualified_rules.toml"
 );
 const PG_LATIN1: &[u8] = include_bytes!("fixtures/pg_dump_latin1.sql");
+const PG_CREATE_HYPHEN: &[u8] = include_bytes!("fixtures/pg_dump_create_hyphen.sql");
 const PG_LARGE_OBJECT: &[u8] = include_bytes!("fixtures/pg_dump_large_object.sql");
 const MYSQL_NBE_TRIGGER: &[u8] = include_bytes!("fixtures/mysqldump_nbe_trigger.sql");
 const TRIGGER_RULES: &str = concat!(
@@ -1133,6 +1134,41 @@ fn triggers_without_backslash_escapes_stop_the_run() {
         "{stdout}"
     );
     assert!(!stdout.contains("Secret"), "{stdout}");
+}
+
+/// `pg_dump --create` of a database named with a hyphen switches psql to
+/// `SQL_ASCII` before its `\connect`, and sets `client_encoding` again after
+/// it. A run masks the rows after that; any other `\encoding` stops it.
+#[test]
+fn pg_dump_create_of_a_database_named_with_a_hyphen_is_masked() {
+    let output = run(&["-c", TRIGGER_RULES], None, PG_CREATE_HYPHEN);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stdout
+            .contains("\\encoding SQL_ASCII\n\\connect -reuse-previous=on \"dbname='shop-db'\"\n"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("1\tMASKED\n2\tMASKED\n"), "{stdout}");
+    assert!(!stdout.contains("Ana Silva") && !stdout.contains("Bia Souza"));
+
+    let other = String::from_utf8_lossy(PG_CREATE_HYPHEN)
+        .replace("\\encoding SQL_ASCII", "\\encoding SJIS")
+        .into_bytes();
+    let refused = run(&["-c", TRIGGER_RULES], None, &other);
+    assert_eq!(
+        refused.status.code(),
+        Some(65),
+        "stderr: {}",
+        stderr(&refused)
+    );
+    assert!(
+        stderr(&refused).contains("`\\encoding`"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(other.starts_with(&refused.stdout));
+    assert!(!String::from_utf8_lossy(&refused.stdout).contains("Ana Silva"));
 }
 
 /// `mysqldump --databases` names the database once, in a `USE`, and the

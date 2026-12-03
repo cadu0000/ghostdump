@@ -748,8 +748,12 @@ mod tests {
     #[test]
     fn test_client_commands_are_refused_unless_dump_tools_write_them() {
         let pg = SqlDialect::Postgres;
-        // What pg_dump and pg_dumpall write.
+        // What pg_dump and pg_dumpall write, the first two lines for a
+        // database whose name holds a byte other than a letter, a digit, `_`
+        // or `.`.
         for sql in [
+            "\\encoding SQL_ASCII\n\\connect -reuse-previous=on \"dbname='shop-db'\"\n",
+            "\\encoding SQL_ASCII\r\n\\connect shop\r\n",
             "\\connect shop\nINSERT INTO t (a) VALUES (1);\n",
             "\\restrict AbC123\n\\unrestrict AbC123\n",
             "  \\c shop\n",
@@ -765,6 +769,14 @@ mod tests {
             ),
             ("SELECT 1 \\g\n", "\\g"),
             ("\\copy t FROM stdin\n", "\\copy"),
+            // Any other `\encoding` changes how psql reads the bytes after it.
+            ("\\encoding SJIS\n", "\\encoding"),
+            ("\\encoding 'SQL_ASCII'\n", "\\encoding"),
+            ("\\encoding sql_ascii\n", "\\encoding"),
+            ("\\encoding SQL_ASCII extra\n", "\\encoding"),
+            ("\\encoding  SQL_ASCII\n", "\\encoding"),
+            ("\\encoding SQL_ASCII\\\\ SELECT 1;\n", "\\encoding"),
+            ("\\encoding\n", "\\encoding"),
         ] {
             assert_eq!(
                 refused_command(pg, sql.as_bytes()).as_deref(),

@@ -298,15 +298,26 @@ impl NormalState {
         }
         let at_line_start = std::mem::replace(&mut self.line_start, byte == b'\n');
 
-        // A client command's name ends at the first space or control byte.
+        // A client command's name ends at the first space or control byte;
+        // psql's `\encoding` is read with its argument, which decides whether
+        // a dump tool wrote it.
         if let Some(command) = self.command.as_mut() {
             if byte > b' ' {
                 if command.len() < MAX_COMMAND {
                     command.push(byte);
                 }
+            } else if byte == b' '
+                && self.dialect == SqlDialect::Postgres
+                && command.as_slice() == b"\\encoding"
+            {
+                command.push(byte);
             } else {
-                let command = self.command.take().unwrap_or_default();
-                if self.refuse_commands && !dump_tool_command(self.dialect, &command) {
+                let mut command = self.command.take().unwrap_or_default();
+                if self.refuse_commands && !dump_tool_command(self.dialect, &command, byte) {
+                    // The name alone: an argument is no business of a message.
+                    if let Some(space) = command.iter().position(|&b| b == b' ') {
+                        command.truncate(space);
+                    }
                     return Some(Outcome::Refuse(command));
                 }
             }
@@ -556,13 +567,20 @@ impl NormalState {
     }
 }
 
-/// The psql meta-commands that pg_dump and pg_dumpall write.
-fn dump_tool_command(dialect: SqlDialect, command: &[u8]) -> bool {
+/// The psql meta-commands that pg_dump and pg_dumpall write: `\restrict`,
+/// `\unrestrict` and `\connect`, and, before a `\connect` to a database
+/// whose name holds a byte other than a letter, a digit, `_` or `.`,
+/// `\encoding SQL_ASCII` on a line of its own
+/// (`appendPsqlMetaConnect` in PostgreSQL's `src/fe_utils/string_utils.c`).
+/// psql then reads each byte as a character, as GhostDump does, and pg_dump
+/// sets `client_encoding` again after the `\connect`. `end` is the byte that
+/// ended the command.
+fn dump_tool_command(dialect: SqlDialect, command: &[u8], end: u8) -> bool {
     dialect == SqlDialect::Postgres
-        && matches!(
+        && (matches!(
             command,
             b"\\connect" | b"\\c" | b"\\restrict" | b"\\unrestrict"
-        )
+        ) || (command == b"\\encoding SQL_ASCII" && matches!(end, b'\n' | b'\r')))
 }
 
 /// mysql reads at most this many bytes of a client command line.

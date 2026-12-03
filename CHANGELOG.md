@@ -43,6 +43,7 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - Data headers with a quoted name that holds a space, or with `OVERRIDING SYSTEM VALUE` (`pg_dump --column-inserts` on identity columns), were refused; `COPY ... FROM STDOUT` was not read as data.
 - A MySQL delimiter made of letters (`DELIMITER T`) made the parser panic.
 - The noise parameter, computed in `f64`, could exceed ε by about 10^-16, relative; the `f64` sampler wrote `inf` when its noise overflowed; with consistent noise, −0 and 0 got different noise.
+- With rules, a run stopped at the `\encoding SQL_ASCII` that pg_dump and pg_dumpall write before connecting to a database whose name holds a character other than a letter, a digit, `_` or `.`, such as `shop-db`. That line is now read; any other `\encoding` still stops a run.
 
 ### Security
 
