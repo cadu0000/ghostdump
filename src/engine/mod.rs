@@ -467,11 +467,19 @@ impl AnonymizerEngine {
         }
     }
 
-    /// Refuses a statement that may write data GhostDump cannot mask (see
-    /// [`SqlEvent::Statement`]) when it refers to a table with rules. The
-    /// check is by name, so a column or keyword spelt like such a table is
-    /// refused too, which errs on the safe side.
+    /// Refuses a statement that runs code, and one that may write data
+    /// GhostDump cannot mask (see [`SqlEvent::Statement`]) when it refers to
+    /// a table with rules. The check is by name, so a column or keyword
+    /// spelt like such a table is refused too, which errs on the safe side.
     fn check_statement(&self, statement: &Statement) -> io::Result<()> {
+        if statement.runs_code() {
+            return Err(refuse(format!(
+                "a {} statement runs code when the dump is loaded, which may write to a table \
+                 with rules values GhostDump cannot see. pg_dump, mysqldump and sqlite3 never \
+                 write one; remove it from the dump",
+                statement.keyword()
+            )));
+        }
         if !statement.may_write() {
             return Ok(());
         }
@@ -1121,6 +1129,77 @@ mod tests {
             assert!(!out.contains("Ana"), "{statement}: {out}");
             assert!(out.starts_with("SET x = 1;"), "{statement}: {out}");
         }
+    }
+
+    #[test]
+    fn test_statements_that_run_code_are_refused_with_rules() {
+        let pg = SqlDialect::Postgres;
+        let mysql = SqlDialect::Mysql;
+        let refused = [
+            (
+                pg,
+                "DO $$ BEGIN INSERT INTO users (name) VALUES ('Ana'); END $$;",
+                "DO",
+            ),
+            (pg, "do $x$ BEGIN PERFORM add_user('Ana'); END $x$;", "DO"),
+            (pg, "CALL add_user('Ana');", "CALL"),
+            (pg, "PREPARE p AS SELECT add_user($1);", "PREPARE"),
+            (pg, "EXECUTE p('Ana');", "EXECUTE"),
+            (mysql, "DO add_user('Ana');", "DO"),
+            (mysql, "CALL add_user('Ana');", "CALL"),
+            (
+                mysql,
+                "PREPARE s FROM 'INSERT INTO users (name) VALUES (''Ana'')';",
+                "PREPARE",
+            ),
+            (mysql, "EXECUTE s USING @name;", "EXECUTE"),
+            (mysql, "/*!50000 CALL add_user('Ana') */;", "CALL"),
+        ];
+        for (dialect, statement, keyword) in refused {
+            let input =
+                format!("SET x = 1;\n{statement}\nINSERT INTO users (name) VALUES ('Bia');\n");
+            let mut out = Vec::new();
+            let err = engine(STATEMENT_RULES)
+                .process_dump(input.as_bytes(), &mut out, &RunOptions::new(dialect))
+                .unwrap_err();
+            let message = err.to_string();
+            assert!(
+                message.contains(&format!("a {keyword} statement runs code")),
+                "{statement}: {message}"
+            );
+            assert!(!message.contains("Ana"), "{message}");
+            let out = String::from_utf8_lossy(&out);
+            assert!(
+                !out.contains("Ana") && !out.contains("Bia"),
+                "{statement}: {out}"
+            );
+        }
+        // Without rules nothing is refused.
+        let input = b"DO $$ BEGIN NULL; END $$;\nCALL p();\n";
+        let out = run_with("", pg, input).unwrap();
+        assert_eq!(out.as_bytes(), input);
+    }
+
+    #[test]
+    fn test_explain_analyze_is_a_write() {
+        let input = "EXPLAIN ANALYZE INSERT INTO users (name) VALUES ('Ana');\n";
+        let err = run_with(STATEMENT_RULES, SqlDialect::Postgres, input.as_bytes()).unwrap_err();
+        assert!(err.to_string().contains("which has rules"), "{err}");
+        let reads = b"EXPLAIN SELECT name FROM users;\nEXPLAIN ANALYZE SELECT 1;\n";
+        let out = run_with(STATEMENT_RULES, SqlDialect::Postgres, reads).unwrap();
+        assert_eq!(out.as_bytes(), reads);
+    }
+
+    #[test]
+    fn test_do_inside_other_statements_is_not_refused() {
+        // pg_dump --on-conflict-do-nothing, a rule, and a routine that calls
+        // another: none of them starts with DO or CALL.
+        let input = b"CREATE RULE r AS ON INSERT TO a DO INSTEAD NOTHING;\n\
+                      CREATE PROCEDURE q() LANGUAGE sql AS $$ CALL p() $$;\n\
+                      INSERT INTO users (name) VALUES ('Ana') ON CONFLICT DO NOTHING;\n";
+        let out = run_with(STATEMENT_RULES, SqlDialect::Postgres, input).unwrap();
+        assert!(out.starts_with("CREATE RULE r AS ON INSERT TO a DO INSTEAD NOTHING;"));
+        assert!(!out.contains("Ana"), "{out}");
     }
 
     #[test]
