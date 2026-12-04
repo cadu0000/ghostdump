@@ -18,8 +18,9 @@ tool:
 - whether the trigger fires on a row inserted after the load.
 
 It also checks, on sqlite3, a trigger written before the rows, by hand, and on
-PostgreSQL a DO block that inserts a literal into a table with rules. Needs
-psql, createdb, dropdb, pg_dump, mysql, mysqldump and sqlite3.
+PostgreSQL a DO block that inserts a literal into a table with rules, which
+stops the run, and a function whose body does, which is copied. Needs psql,
+createdb, dropdb, pg_dump, mysql, mysqldump and sqlite3.
 """
 
 import os
@@ -182,13 +183,21 @@ def main():
         print(f"{'sqlite3':10} {'yes' if holds else 'NO ':3}  a trigger written before the rows fires on the masked values")
         failures += not holds
 
-        # A literal inside code is copied as it is.
+        # Code run at load time is refused with rules; a literal in the body
+        # of a function, run only when called, is copied as it is.
         script = ("CREATE TABLE users (id int, name text);\n"
                   "DO $$ BEGIN INSERT INTO users (id, name) VALUES (9, 'Dora Secret'); END $$;\n")
         code, masked, stderr = mask("postgres", script, rules)
+        holds = code == 65 and "Dora Secret" not in masked and "a DO statement runs code" in stderr
+        print(f"{'psql':10} {'yes' if holds else 'NO ':3}  a DO block that inserts a literal stops the run")
+        failures += not holds
+        script = ("CREATE TABLE users (id int, name text);\n"
+                  "CREATE FUNCTION add_dora() RETURNS void LANGUAGE sql AS $$\n"
+                  "INSERT INTO users (id, name) VALUES (9, 'Dora Secret') $$;\n")
+        code, masked, stderr = mask("postgres", script, rules)
         holds = code == 0 and "Dora Secret" in masked and "unused rule" in stderr
-        print(f"{'psql':10} {'yes' if holds else 'NO ':3}  a literal in a DO block is copied, with only the warning"
-              " that the rule matched nothing")
+        print(f"{'psql':10} {'yes' if holds else 'NO ':3}  a literal in a function body is copied, with only the"
+              " warning that the rule matched nothing")
         failures += not holds
     sys.exit(1 if failures else 0)
 
