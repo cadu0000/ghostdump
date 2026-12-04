@@ -107,13 +107,14 @@ GhostDump fails closed: when its rules cannot be applied with certainty, it stop
 * the clause after the rows of an `INSERT` into a table with rules holds a value, as `ON DUPLICATE KEY UPDATE name = 'x'` does (`ON CONFLICT DO NOTHING` holds none);
 * there are rules and the dump changes how it must be read: it declares an encoding other than UTF-8 (`SET client_encoding`, `SET NAMES`, PostgreSQL's `set_config('client_encoding', ...)`), sets PostgreSQL's `standard_conforming_strings` to anything but `on`, sets MySQL's `NO_BACKSLASH_ESCAPES`, or sets MySQL's `character_set_client` to a character set in which a character can hold an ASCII byte (big5, cp932, euckr, gb18030, gbk, sjis). A value GhostDump cannot work out is refused too: `DEFAULT`, a number, an expression, a variable that does not hold a value saved from the same setting (`SET @v = @@sql_mode`, as mysqldump does), a `set_config` whose setting is not a string, an `UPDATE` of `pg_settings`. Dump in UTF-8: `pg_dump -E UTF8`, `mysqldump --default-character-set=utf8mb4` (the default of mysqldump 8.0). mysqldump also writes the `sql_mode` and character set a trigger, routine or event was created with before it: when those stop the run, dump the data without them (`mysqldump --skip-triggers`, without `--routines` and `--events`) and dump them apart, which gives no rows (`mysqldump --no-data --no-create-info --routines --events`);
 * there are rules and the dump runs a client command that pg_dump, mysqldump and sqlite3 do not write: a psql meta-command other than `\connect` (`\c`), `\restrict`, `\unrestrict` and the `\encoding SQL_ASCII` that pg_dump writes before connecting to a database named with characters such as `-` (such as `\set`, `\copy`, `\g` or another `\encoding`), a mysql command (`\g`, `\d`, `source`, `charset`, ...) other than `DELIMITER` and `USE`, or a sqlite3 dot-command. These commands can carry data, read other files, or change the delimiter or the encoding;
+* there are rules and the dump runs code when it is loaded: a statement that starts with `DO`, `CALL`, `PREPARE` or `EXECUTE`. That code may write to a table with rules values that no data statement shows. pg_dump, mysqldump and sqlite3 never write one; a script that does, such as a migration with a `DO` block, stops the run even when its code touches no table with rules. `EXPLAIN ANALYZE` runs the statement it explains, so it is checked as that statement;
 * the rows of a table name no schema, the dump does not say which schema they go to (`mysqldump --databases` says it, with `USE`), and the only rules for the table name a schema, as `[tables."shop.users"]` does.
 
 Rows, and the statements GhostDump holds to check them, also stop the run when they are larger than `--max-row-size` (256 MiB by default). Every error that stops a run names the line of the input where GhostDump stopped: the line that ends the statement, header or row it refuses.
 
 Values are masked from their bytes, unescaped but not decoded: two values that differ in any byte, such as binary data, keep different `hmac` pseudonyms.
 
-What GhostDump does not see: data that reaches a table through code (the body of a function, procedure, trigger or rule, a `DO` block, a prepared statement, an SQL variable such as MySQL's `SET @v = ...`), settings that code changes, and PostgreSQL large objects, which pg_dump writes as `SELECT pg_catalog.lowrite(...)`. Dump with `pg_dump --no-large-objects` (`-B`) when large objects hold personal data.
+What GhostDump does not see: data that reaches a table through code that runs later, or inside another statement (the body of a function, procedure, trigger or rule, a function called by a `SELECT`, such as `SELECT add_user('Ana')`, an SQL variable such as MySQL's `SET @v = ...`), settings that code changes, and PostgreSQL large objects, which pg_dump writes as `SELECT pg_catalog.lowrite(...)`. Dump with `pg_dump --no-large-objects` (`-B`) when large objects hold personal data.
 
 ---
 
@@ -145,11 +146,15 @@ This file maps exactly how each column should be treated. It **should be version
 ```toml
 [tables.users]
 columns = [
-    # Deterministic Masking (Keeps Foreign Keys working)
-    { name = "id", strategy = "hmac" },
-    
+    # Deterministic Masking (Keeps Foreign Keys working): an integer key
+    # stays an integer, and distinct keys stay distinct
+    { name = "id", strategy = "permutation" },
+
     # Random Anonymization (PII)
     { name = "name", strategy = "faker_name" },
+
+    # A UNIQUE column: one address per distinct address, keyed by the secret
+    { name = "email", strategy = "faker_email", unique = true },
     
     # Fixed Value (Allows the dev team to log in with a known password)
     { name = "password_hash", strategy = "fixed", value = "$2a$12$R9h/cIPz0gi..." },
@@ -176,6 +181,15 @@ The noise is drawn by an exact sampler on integers (`mechanism = "exact"`, the d
 
 `consistent = true` draws the noise of each value from a keyed PRF (HMAC-SHA256 of the secret, the column and the clamped value) instead of the run's random generator. The same value in the same column then gets the same noisy output in every row and in every run. Repeated dumps no longer let anyone average the noise away (T releases cost ε, not T·ε), and a person whose value repeats in several rows spends ε once. The price: equal values produce equal outputs, which reveals which rows share a value, as `hmac` does. The guarantee becomes computational: it rests on the secret staying secret. Consistent noise needs the secret.
 
+#### Keys and unique columns
+
+A masked dump is loaded into a database whose constraints still hold, so a rule's output must fit its column. `hmac` writes 64 hexadecimal digits, which fit a text key of that length or more. For other keys and for unique columns, GhostDump has pseudonyms that keep the column's type and never give two distinct values one output. Like `hmac`, they are keyed by the secret and deterministic: equal values get equal outputs in every table and run, so a foreign key or a join on them still holds when every column of the relation has the same rule.
+
+* **`permutation`** replaces an integer by its image under a keyed permutation of `range` (default `[0, 2147483647]`, the integers from 0 of a signed 32-bit column; `[1, 9223372036854775807]` for `bigint`). It is FF1 (NIST SP 800-38G) with AES-256, so distinct keys stay distinct and in range. The range must hold at least 1,000,000 integers, the smallest domain FF1 is approved for, which rules out `smallint` keys. A value that is not an integer of the range is given a keyed hash into it, which may meet another value's image, and counted in a warning: widen the range.
+* **`unique = true`** on `faker_email`, `cpf`, `cnpj`, `faker_phone_br`, `faker_ip`, `fake_credit_card` and `random_uuid` replaces each distinct value by one of the generator's format that no other value gets. CPFs, CNPJs, phone numbers, IPv4 addresses and card numbers are permuted with FF1 among the valid values of their format, keeping the layout of the input (`123.456.789-09` or `12345678909`) and valid check digits. E-mail addresses become `u` and 16 letters and digits at `example.com`, a domain reserved for examples (29 characters, in lower case, so a case-insensitive `UNIQUE` holds too), and UUIDs version 8 UUIDs, both from a keyed hash, which two of n values share with probability below n²/2⁸¹. An input the format cannot read, such as a CPF of 10 digits, gets a value from a keyed hash and is counted in a warning.
+
+Without `unique`, the generators draw at random, independent of the value, and repeat: `faker_email` can write only 9,021 addresses, and `cpf` repeats from tens of thousands of rows ([loading](docs/experiments/loading.md)). Use `unique = true` on a column with a `UNIQUE` constraint or a foreign key. Its price is the guarantee of `hmac` instead of 0-LDP: the output is a function of the value, and the secret holder can invert a permutation. See [docs/decisions/0004-pseudonyms-that-fit-their-column.md](docs/decisions/0004-pseudonyms-that-fit-their-column.md).
+
 #### `randomized_response`
 
 For categorical columns, `{ name = "status", strategy = "randomized_response", epsilon = 1.0, categories = ["ACTIVE", "PENDING", "INACTIVE"] }` keeps the true category with probability e^ε/(e^ε + k − 1) and otherwise writes another declared category, so each value is ε-differentially private on its own. Values outside the categories are replaced by a uniformly random category and counted in a warning. Unlike `random_choice`, which erases the distribution, the share of each category can be estimated without bias from the masked dump with (observed − q)/(p − q), where q = 1/(e^ε + k − 1), which `ghostdump estimate` computes; see [docs/experiments/utility.md](docs/experiments/utility.md). Sampling uses integer arithmetic only.
@@ -193,7 +207,7 @@ export GHOSTDUMP_SECRET="$(openssl rand -hex 32)"
 
 `--secret-file` reads the whole file, without one line ending at its end, and warns when its group or other users can read it. `-s` also works, with a warning: other users of the machine can read the command line in the process list, and it stays in the shell history. Give the secret one way only: two of them stop the run, so a variable left in the environment never takes the place of the file.
 
-The secret is required only when the rules use `hmac`. Use 32 or more random bytes: an empty secret is rejected, and one shorter than 16 bytes triggers a warning, because HMAC pseudonyms of low-entropy values (sequential IDs, CPFs) can be brute-forced by anyone who guesses the secret.
+The secret is required only when the rules use `hmac`, `permutation`, `unique = true` or `consistent = true`. Use 32 or more random bytes: an empty secret is rejected, and one shorter than 16 bytes triggers a warning, because HMAC pseudonyms of low-entropy values (sequential IDs, CPFs) can be brute-forced by anyone who guesses the secret.
 
 All status messages and warnings are written to stderr, so stdout carries only the sanitized dump. Use `-v` for debug messages, or set `GHOSTDUMP_LOG` (for example `GHOSTDUMP_LOG=warn`) to choose the level. Logs never include column values: a warning about values names their column and counts them (`column users.salary: 2 value(s) were not numbers`). With rules, a PostgreSQL dump that holds large objects gets a warning too, since no rule applies to them.
 
@@ -275,7 +289,7 @@ zcat production_db.sql.gz | ghostdump -c rules.toml | gzip > dev_db_anon.sql.gz
 | `-c` | `--config <FILE>` | Path to the TOML configuration file. |
 | `-i` | `--input <FILE>` | Path to the input SQL dump file. |
 | `-o` | `--output <FILE>` | Path to the output SQL dump file, replaced only when the run succeeds (stdout when absent). |
-| | `--secret-file <FILE>` | File holding the HMAC secret, required when the rules use `hmac`. |
+| | `--secret-file <FILE>` | File holding the HMAC secret, required when the rules use `hmac`, `permutation`, `unique = true` or `consistent = true`. |
 | `-s` | `--secret <STR>` | The HMAC secret on the command line, where other users can see it (warns). Can also be given in `GHOSTDUMP_SECRET`. |
 | `-p` | `--progress` | Displays a progress bar on stderr: share read and ETA for a plain input file, bytes read and rate for stdin or `.gz`. Hidden when stderr is not a terminal. |
 | `-v` | `--verbose` | Enables detailed debug logging for troubleshooting. |
