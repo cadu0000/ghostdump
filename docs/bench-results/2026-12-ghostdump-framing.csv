@@ -1,0 +1,35 @@
+case,tool,outcome,leaked,secrets
+my hash comment with quote,GhostDump,masked,0,1
+my double dash without space,GhostDump,masked,0,1
+my dash dash space comment quote,GhostDump,masked,0,1
+my \g terminator,GhostDump,refused,0,2
+my double-quoted string,GhostDump,masked,0,1
+my backslash before quote end,GhostDump,masked,0,1
+my version comment insert,GhostDump,masked,0,1
+my split version comment,GhostDump,masked,0,0
+my delimiter routine then insert,GhostDump,masked,0,1
+my mariadb comment with quote,GhostDump,masked,0,1
+my introducers,GhostDump,masked,0,3
+my hex literal,GhostDump,masked,0,1
+my ansi quotes,GhostDump,masked,0,1
+my \G terminator,GhostDump,masked,0,1
+my comment with semicolon in insert,GhostDump,masked,0,1
+my dash dash tab comment,GhostDump,masked,0,1
+my insert set,GhostDump,refused,0,1
+my positional insert,GhostDump,masked,0,1
+my DO with double dash,GhostDump,refused,0,1
+my SET with double dash,GhostDump,masked,0,1
+my double dash then quote,GhostDump,refused,0,1
+my \g after DO,GhostDump,refused,0,1
+my \G after DO quote,GhostDump,refused,0,1
+my \c clears,GhostDump,refused,0,1
+my \d delimiter,GhostDump,refused,0,2
+my backslash command with quote,GhostDump,refused,0,1
+my client charset sjis,GhostDump,refused,0,1
+my client charset by number,GhostDump,refused,0,1
+my client charset from a variable,GhostDump,refused,0,1
+my client charset saved and restored,GhostDump,masked,0,1
+my sql_mode from a variable,GhostDump,refused,0,1
+my sql_mode by expression,GhostDump,refused,0,1
+my sql_mode saved and restored,GhostDump,masked,0,1
+my sql_mode saved then selected into,GhostDump,refused,0,1
