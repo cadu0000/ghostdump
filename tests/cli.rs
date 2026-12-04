@@ -1425,3 +1425,124 @@ fn persons_counts_the_rows_of_each_person() {
         Some(64)
     );
 }
+
+/// The rows of the COPY block of `table` in a pg_dump, split at tabs.
+fn copy_rows(dump: &str, table: &str) -> Vec<Vec<String>> {
+    let header = format!("COPY {table} ");
+    dump.split_inclusive('\n')
+        .skip_while(|line| !line.starts_with(&header))
+        .skip(1)
+        .take_while(|line| !line.starts_with("\\."))
+        .map(|line| line.trim_end().split('\t').map(str::to_string).collect())
+        .collect()
+}
+
+#[test]
+fn keyed_pseudonyms_fit_their_columns_and_keep_joins() {
+    let directory = scratch("keyed_pseudonyms");
+    let rules = directory.join("rules.toml");
+    fs::write(
+        &rules,
+        "[tables.users]\ncolumns = [\n\
+         { name = \"id\", strategy = \"permutation\" },\n\
+         { name = \"email\", strategy = \"faker_email\", unique = true },\n\
+         { name = \"cpf\", strategy = \"cpf\", unique = true },\n]\n\
+         [tables.orders]\ncolumns = [\n\
+         { name = \"user_id\", strategy = \"permutation\" },\n\
+         { name = \"email\", strategy = \"faker_email\", unique = true },\n]\n",
+    )
+    .unwrap();
+    let mut dump = String::from(
+        "SET standard_conforming_strings = on;\n\
+         COPY public.users (id, email, cpf) FROM stdin;\n",
+    );
+    for id in 1..=500 {
+        let base = 100_000_000 + id;
+        dump.push_str(&format!("{id}\tperson{id}@mail.com\t{base}00\n"));
+    }
+    dump.push_str("\\.\nCOPY public.orders (id, user_id, email) FROM stdin;\n");
+    for order in 1..=1_000 {
+        let user = order % 500 + 1;
+        dump.push_str(&format!("{order}\t{user}\tperson{user}@mail.com\n"));
+    }
+    dump.push_str("\\.\n");
+    let args = ["--dialect", "postgres", "-c", path(&rules)];
+
+    let output = run(&args, Some(GOLDEN_SECRET), dump.as_bytes());
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = String::from_utf8(output.stdout.clone()).unwrap();
+    assert!(!text.contains("@mail.com"), "{text}");
+    let users = copy_rows(&text, "public.users");
+    let orders = copy_rows(&text, "public.orders");
+    assert_eq!((users.len(), orders.len()), (500, 1_000));
+
+    // Distinct ids and e-mail addresses stay distinct, and ids stay integers
+    // of a signed 32-bit column.
+    let ids: std::collections::HashSet<&str> = users.iter().map(|row| row[0].as_str()).collect();
+    let emails: std::collections::HashSet<&str> = users.iter().map(|row| row[1].as_str()).collect();
+    assert_eq!((ids.len(), emails.len()), (500, 500));
+    for row in &users {
+        let id: i64 = row[0].parse().unwrap();
+        assert!((0..=i64::from(i32::MAX)).contains(&id));
+        assert!(row[1].ends_with("@example.com"));
+        assert_eq!(row[2].len(), 11);
+    }
+    // Every order joins the user it joined before, by id and by e-mail.
+    for (order, row) in orders.iter().enumerate() {
+        let user = &users[(order + 1) % 500];
+        assert_eq!((&row[1], &row[2]), (&user[0], &user[1]));
+    }
+
+    let again = run(&args, Some(GOLDEN_SECRET), dump.as_bytes());
+    assert_eq!(
+        again.stdout, output.stdout,
+        "another run, the same pseudonyms"
+    );
+    let other = run(
+        &args,
+        Some("another-secret-0123456789abcdef"),
+        dump.as_bytes(),
+    );
+    assert_ne!(other.stdout, output.stdout);
+    let without_secret = run(&args, None, dump.as_bytes());
+    assert!(!without_secret.status.success());
+}
+
+#[test]
+fn values_a_permutation_cannot_take_are_counted() {
+    let directory = scratch("permutation_range");
+    let rules = directory.join("rules.toml");
+    fs::write(
+        &rules,
+        "[tables.users]\ncolumns = [{ name = \"id\", strategy = \"permutation\" }]\n",
+    )
+    .unwrap();
+    let dump = b"INSERT INTO users (id) VALUES (1), (-5), (3000000000), ('x');\n";
+    let output = run(
+        &["--dialect", "postgres", "-c", path(&rules)],
+        Some(GOLDEN_SECRET),
+        dump,
+    );
+
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("3 value(s) were not integers of [0, 2147483647]"),
+        "{}",
+        stderr(&output)
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        !text.contains("3000000000") && !text.contains("-5"),
+        "{text}"
+    );
+
+    let small = directory.join("small.toml");
+    fs::write(
+        &small,
+        "[tables.users]\ncolumns = [{ name = \"id\", strategy = \"permutation\", range = [0, 65535] }]\n",
+    )
+    .unwrap();
+    let refused = run(&["-c", path(&small)], Some(GOLDEN_SECRET), dump);
+    assert_eq!(refused.status.code(), Some(78));
+    assert!(stderr(&refused).contains("at least 1000000 integers"));
+}
