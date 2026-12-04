@@ -4,6 +4,8 @@
     python3 scripts/risk_eval.py --adult-dir adult/ --out risk.csv
     python3 scripts/risk_eval.py --summarize docs/bench-results/2026-12-risk.csv
 
+`--summarize` also reads a CSV compressed with gzip (`.csv.gz`).
+
 A dump holds, for each person, seven quasi-identifiers that GhostDump masks
 (`age` and `hours_per_week` with `dp_laplace` and the bounds [0, 100];
 `sex`, `race`, `workclass`, `education` and `relationship` with
@@ -54,6 +56,7 @@ Only the Python standard library is used.
 import argparse
 import bisect
 import csv
+import gzip
 import os
 import subprocess
 import math
@@ -259,7 +262,7 @@ def check_noise(binary, seeds, workdir):
     pooled = Counter()
     for seed in seeds:
         out = subprocess.run(
-            [str(binary), "-c", str(rules_file), "-i", str(dump), "--seed", str(seed)],
+            [str(binary), "--dialect", "postgres", "-c", str(rules_file), "-i", str(dump), "--seed", str(seed)],
             check=True,
             capture_output=True,
             text=True,
@@ -297,7 +300,8 @@ def main():
     args = parser.parse_args()
 
     if args.summarize:
-        with open(args.summarize, newline="") as f:
+        opener = gzip.open if args.summarize.endswith(".gz") else open
+        with opener(args.summarize, "rt", newline="") as f:
             print_summary(list(csv.DictReader(f)))
         return
     if args.check_noise:
@@ -396,6 +400,32 @@ def print_summary(rows):
             f"{cell('posterior', percent=False)} | {cell('income')} | {cell('income_without_row')} |"
         )
     print(f"\nPredicting the majority income for everyone is right for {100 * majority:.1f}% of the records.")
+
+    print(
+        "\nRows found, over all the targets, with a 95% interval: a percentile bootstrap "
+        "(10,000 resamples), or, where none was found, the Clopper–Pearson bound.\n"
+    )
+    print("| Arm | ε per column | Reidentified | 95% interval |")
+    print("| --- | --- | --- | --- |")
+    for key in sorted(info, key=order):
+        values = [float(r["reidentified"]) for r in rows if (r["arm"], r["epsilon"]) == key]
+        low, high = interval(values)
+        print(
+            f"| {key[0]} | {key[1] or '—'} | {100 * statistics.fmean(values):.4f}% "
+            f"| [{100 * low:.4f}%, {100 * high:.4f}%] |"
+        )
+
+
+def interval(values, resamples=10_000, seed=1):
+    """95% interval of the mean of `values`, each a target's share of a right
+    guess: a percentile bootstrap, or, when no target was found, the
+    Clopper–Pearson bound for none of `len(values)`."""
+    n = len(values)
+    if not any(values):
+        return 0.0, 1 - 0.025 ** (1 / n)
+    rng = random.Random(seed)
+    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
+    return means[round(0.025 * resamples) - 1], means[round(0.975 * resamples) - 1]
 
 
 if __name__ == "__main__":

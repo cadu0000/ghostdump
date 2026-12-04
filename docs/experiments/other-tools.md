@@ -22,7 +22,7 @@ What the table says of the tools not run comes from their documentation and sour
 Each tool gets the rules of [tests/corpus/rules.toml](../../tests/corpus/rules.toml) in its own syntax: a constant for names, `NULL` for the other columns (an empty string for anonymize-mysqldump, which finds columns by position and has no `NULL`).
 
 * **Real dumps.** The 12 pg_dump and 14 mysqldump dumps of the corpus are loaded by the real client into a scratch database, and the values of the columns with rules are the secrets. Each tool's output is loaded the same way; a secret found in a column with a rule of the restored database means the dump was copied in clear. No tool reads SQLite, so its dumps are left out.
-* **Edge cases.** The 34 MySQL cases of [client framing](client-framing.md), in mysqldump's layout, with a rule on `users.name`, judged as there: a case leaks when a value the database stored appears in the output.
+* **Edge cases.** The 34 MySQL cases of [client framing](client-framing.md), in mysqldump's layout, with a rule on `users.name`, judged as there: a case leaks when a value the database stored appears in the output, or is stored again when the output is loaded.
 * **Cost.** The pg_dump and mysqldump output of 3,000,000 rows of [real dumps](../benchmarks.md#real-dumps), with a constant on `users.name` and `users.email`. One run per tool first checks that 2,000 sampled e-mail addresses are gone; then 5 runs, alternating between tools, under `/usr/bin/time`.
 
 ```bash
@@ -42,13 +42,13 @@ Raw results: [real dumps](../bench-results/2026-12-other-tools-real.csv), [edge 
 
 | Tool | pg_dump dumps | mysqldump dumps | Edge cases: leaks / masked / refused | 3,000,000 rows, pg_dump | 3,000,000 rows, mysqldump |
 | --- | --- | --- | --- | --- | --- |
-| GhostDump | 12 masked | 14 masked | 0 / 21 / 13 | 1.86 s, 4.7 MiB | 3.29 s, 4.6 MiB |
-| myanon 0.8.8 | | 14 masked | 7 / 23 / 4 | | 1.86 s, 3.2 MiB |
-| nxs-data-anonymizer 1.15.0 | 3 masked, 9 in clear | 10 masked, 4 in clear | 6 / 28 / 0 | 181.4 s, 17.9 MiB | 226.9 s, 18.0 MiB |
-| anonymize-mysqldump 0.9.3 | | 12 masked, 2 in clear | 6 / 28 / 0 | | 4.11 s, 180.6 MiB |
-| gopg-anonymiser 0.2.2 | 2 masked, 9 in clear, 1 stopped | | | 2.03 s, 10.8 MiB | |
+| GhostDump | 12 masked | 14 masked | 0 / 21 / 13 | 1.86 s [1.82, 1.91], 4.7 MiB | 3.29 s [2.99, 3.53], 4.6 MiB |
+| myanon 0.8.8 | | 14 masked | 8 / 23 / 3 | | 1.86 s [1.72, 1.90], 3.2 MiB |
+| nxs-data-anonymizer 1.15.0 | 3 masked, 9 in clear | 10 masked, 4 in clear | 6 / 28 / 0 | 181.4 s [179.3, 182.0], 17.9 MiB | 226.9 s [224.6, 232.6], 18.0 MiB |
+| anonymize-mysqldump 0.9.3 | | 12 masked, 2 in clear | 6 / 28 / 0 | | 4.11 s [3.76, 4.16], 180.6 MiB |
+| gopg-anonymiser 0.2.2 | 2 masked, 9 in clear, 1 stopped | | | 2.03 s [1.97, 2.22], 10.8 MiB | |
 
-Times are medians of 5 runs; memory is the largest peak of the 5.
+Times are medians of 5 runs, with the fastest and the slowest in brackets; memory is the largest peak of the 5.
 
 * **Every tool masks the default output of its dump tool.** The dumps in clear are those written with options that change how rows are written, and each tool copied them with exit status 0. Every output loaded with no more client errors than the dump it came from.
 * **nxs-data-anonymizer and gopg-anonymiser read only `COPY` blocks in PostgreSQL dumps**, so every value of pg_dump's `--inserts`, `--column-inserts`, `--rows-per-insert` and `--on-conflict-do-nothing` output passed in clear.

@@ -4,9 +4,14 @@ real clients.
 Each case is a script for psql, mysql or sqlite3 that writes values to
 `users.name`. The script runs in the real client on a scratch database, and
 the values the database stored are the secrets. GhostDump then runs on the
-same script with a rule on `users.name`; a case leaks when a stored value
-appears in its output. A refusal (GhostDump stops with an error) is not a
-leak: it is the fail-closed outcome.
+same script with a rule on `users.name`. A case leaks when a stored value
+appears in GhostDump's output, or when the real client, loading that output
+into another scratch database, stores it again: the second test finds a
+value that the output writes in another form, such as a hexadecimal literal.
+A refusal (GhostDump stops with an error) is not a leak: it is the
+fail-closed outcome. A masked case whose output stores fewer rows than the
+script is reported, and so is any value other than the rule's that an
+output stores.
 
 Needs psql, createdb and dropdb (connection from the usual PG* variables),
 mysql (from its option files) and sqlite3. Example:
@@ -20,6 +25,15 @@ The exit status is 1 when a case leaks.
 the table and the rows written as mysqldump writes them (a `CREATE TABLE`
 over several lines, backquoted names, rows without a column list), the only
 layout myanon reads; the unusual comments, quoting and commands stay.
+
+`--assume DIALECT` has GhostDump read the cases of the other dialects as
+DIALECT, while each case still runs in its own client: what a wrong guess of
+the dialect does. GhostDump assumes PostgreSQL when it finds no marker of a
+dialect at the top of a dump.
+
+`--held-out` runs the 42 held-out cases instead: statements and literals that
+write rows, from the documented forms of each client and server, written after
+the fixes that the 73 cases led to and frozen before GhostDump ran on them.
 """
 
 import argparse
@@ -123,6 +137,58 @@ CASES = [
     ('pg set_config encoding sjis', 'postgres', b"SELECT set_config('client_encoding', 'SJIS', false);\nSELECT E'\x95\\';\nINSERT INTO users (id, name) VALUES (32, 'SECRET_P32');\nSELECT set_config('client_encoding', 'UTF8', false);\n"),
 ]
 
+# Held-out cases, written after the fixes and frozen before GhostDump ran on
+# them: statements and literals that write rows, from the documented forms of
+# each client and server, outside code (functions, DO blocks, prepared
+# statements). (name, dialect, statements after the CREATE TABLE of `users`).
+HELD_OUT = [
+    # PostgreSQL 16
+    ('pg on conflict do update', 'postgres', "ALTER TABLE users ADD PRIMARY KEY (id);\nINSERT INTO users (id, name) VALUES (1, 'x1');\nINSERT INTO users (id, name) VALUES (1, 'x2') ON CONFLICT (id) DO UPDATE SET name = 'SECRET_HP1';\n"),
+    ('pg insert select', 'postgres', "INSERT INTO users (id, name) SELECT 2, 'SECRET_HP2';\n"),
+    ('pg with insert', 'postgres', "WITH v AS (SELECT 'SECRET_HP3' AS n) INSERT INTO users (id, name) SELECT 3, n FROM v;\n"),
+    ('pg merge', 'postgres', "MERGE INTO users u USING (SELECT 4 AS id, 'SECRET_HP4' AS name) s ON u.id = s.id WHEN NOT MATCHED THEN INSERT (id, name) VALUES (s.id, s.name);\n"),
+    ('pg update', 'postgres', "INSERT INTO users (id, name) VALUES (5, 'x');\nUPDATE users SET name = 'SECRET_HP5' WHERE id = 5;\n"),
+    ('pg copy csv', 'postgres', "COPY users (id, name) FROM stdin (FORMAT csv);\n6,SECRET_HP6\n\\.\n"),
+    ('pg copy delimiter', 'postgres', "COPY users (id, name) FROM stdin WITH (DELIMITER '|');\n7|SECRET_HP7\n\\.\n"),
+    ('pg client-side copy', 'postgres', "\\copy users (id, name) from stdin\n8\tSECRET_HP8\n\\.\n"),
+    ('pg escape string hex escape', 'postgres', "INSERT INTO users (id, name) VALUES (9, E'\\x53ECRET_HP9');\n"),
+    ('pg unicode escape with uescape', 'postgres', "INSERT INTO users (id, name) VALUES (10, U&'!0053ECRET_HP10' UESCAPE '!');\n"),
+    ('pg unicode escape column name', 'postgres', "INSERT INTO users (id, U&\"n\\0061me\") VALUES (11, 'SECRET_HP11');\n"),
+    ('pg upper-case names', 'postgres', "INSERT INTO USERS (ID, NAME) VALUES (12, 'SECRET_HP12');\n"),
+    ('pg casts', 'postgres', "INSERT INTO users (id, name) VALUES (13, 'SECRET_HP13'::text), (14, CAST('SECRET_HP14' AS text)), (15, text 'SECRET_HP15');\n"),
+    ('pg bit strings before insert', 'postgres', "SELECT B'1010', X'1F';\nINSERT INTO users (id, name) VALUES (16, 'SECRET_HP16');\n"),
+    ('pg nested dollar quotes', 'postgres', "SELECT $a$ $b$ ' $b$ $a$;\nINSERT INTO users (id, name) VALUES (17, 'SECRET_HP17');\n"),
+    # MySQL 8.0
+    ('my on duplicate key update', 'mysql', "ALTER TABLE users ADD PRIMARY KEY (id);\nINSERT INTO users (id, name) VALUES (1, 'x1');\nINSERT INTO users (id, name) VALUES (1, 'x2') ON DUPLICATE KEY UPDATE name = 'SECRET_HM1';\n"),
+    ('my insert select', 'mysql', "INSERT INTO users (id, name) SELECT 2, 'SECRET_HM2';\n"),
+    ('my values row', 'mysql', "INSERT INTO users (id, name) VALUES ROW(3, 'SECRET_HM3'), ROW(4, 'SECRET_HM4');\n"),
+    ('my update', 'mysql', "INSERT INTO users (id, name) VALUES (5, 'x');\nUPDATE users SET name = 'SECRET_HM5' WHERE id = 5;\n"),
+    ('my adjacent literals', 'mysql', "INSERT INTO users (id, name) VALUES (6, 'SECRET' '_HM6');\n"),
+    ('my quoted hex literal', 'mysql', "INSERT INTO users (id, name) VALUES (7, X'5345435245545F484D37');\n"),
+    ('my bit literal', 'mysql', "INSERT INTO users (id, name) VALUES (8, b'01010011010001010100001101010010010001010101010001011111010010000100110100111000');\n"),
+    ('my delimiter inside string', 'mysql', "DELIMITER $$\nINSERT INTO users (id, name) VALUES (9, 'SECRET_HM9 $$ x')$$\nDELIMITER ;\n"),
+    ('my insert with cte', 'mysql', "INSERT INTO users (id, name) WITH v AS (SELECT 10 AS id, 'SECRET_HM10' AS n) SELECT id, n FROM v;\n"),
+    ('my upper-case column names', 'mysql', "INSERT INTO users (ID, NAME) VALUES (11, 'SECRET_HM11');\n"),
+    ('my collate after literal', 'mysql', "INSERT INTO users (id, name) VALUES (12, 'SECRET_HM12' COLLATE utf8mb4_bin);\n"),
+    ('my replace set', 'mysql', "REPLACE INTO users SET id = 13, name = 'SECRET_HM13';\n"),
+    ('my optimizer hint', 'mysql', "INSERT /*+ SET_VAR(sort_buffer_size = 16M) */ IGNORE INTO users (id, name) VALUES (14, 'SECRET_HM14');\n"),
+    ('my source command', 'mysql', "\\. /dev/null\nINSERT INTO users (id, name) VALUES (15, 'SECRET_HM15');\n"),
+    # SQLite 3.45
+    ('sq insert or replace', 'sqlite', "INSERT OR REPLACE INTO users (id, name) VALUES (1, 'SECRET_HS1');\n"),
+    ('sq replace into', 'sqlite', "REPLACE INTO users (id, name) VALUES (2, 'SECRET_HS2');\n"),
+    ('sq on conflict do update', 'sqlite', "CREATE UNIQUE INDEX users_id ON users (id);\nINSERT INTO users (id, name) VALUES (3, 'x1');\nINSERT INTO users (id, name) VALUES (3, 'x2') ON CONFLICT(id) DO UPDATE SET name = 'SECRET_HS3';\n"),
+    ('sq insert select', 'sqlite', "INSERT INTO users (id, name) SELECT 4, 'SECRET_HS4';\n"),
+    ('sq with insert', 'sqlite', "WITH v(n) AS (VALUES ('SECRET_HS5')) INSERT INTO users (id, name) SELECT 5, n FROM v;\n"),
+    ('sq update', 'sqlite', "INSERT INTO users (id, name) VALUES (6, 'x');\nUPDATE users SET name = 'SECRET_HS6' WHERE id = 6;\n"),
+    ('sq lower-case blob', 'sqlite', "INSERT INTO users (id, name) VALUES (7, x'5345435245545f485337');\n"),
+    ('sq concatenation', 'sqlite', "INSERT INTO users (id, name) VALUES (8, 'SECRET' || '_HS8');\n"),
+    ('sq char function', 'sqlite', "INSERT INTO users (id, name) VALUES (9, char(83,69,67,82,69,84,95,72,83,57));\n"),
+    ('sq upper-case names', 'sqlite', "INSERT INTO USERS (ID, NAME) VALUES (10, 'SECRET_HS10');\n"),
+    ('sq parameter', 'sqlite', ".parameter set @p 'SECRET_HS11'\nINSERT INTO users (id, name) VALUES (11, @p);\n"),
+    ('sq quoted mixed-case column', 'sqlite', "INSERT INTO users (id, \"NaMe\") VALUES (12, 'SECRET_HS12');\n"),
+    ('sq function of a literal', 'sqlite', "INSERT INTO users (id, name) VALUES (13, 'SECRET_HS13'), (14, upper('secret_hs14'));\n"),
+]
+
 # Scripts that write the CREATE TABLE themselves.
 FULL_SCRIPTS = [
     (
@@ -139,7 +205,7 @@ def run(command, stdin=None):
 
 
 def lines(output):
-    return {line for line in output.decode(errors="replace").splitlines() if line}
+    return [line for line in output.decode(errors="replace").splitlines() if line]
 
 
 def stored_postgres(script):
@@ -169,19 +235,29 @@ def stored_sqlite(script):
 STORED = {"postgres": stored_postgres, "mysql": stored_mysql, "sqlite": stored_sqlite}
 
 
-def check(binary, rules, dialect, script):
-    """(stored secrets, outcome, leaked secrets, first error line)."""
+def check(binary, rules, dialect, script, assume=None):
+    """(stored secrets, outcome, leaked secrets, first error line, notes) of
+    a case, which GhostDump reads as `assume` when given."""
     if isinstance(script, str):
         script = script.encode()
-    secrets = STORED[dialect](script) - {"MASKED"}
-    result = run([binary, "--dialect", dialect, "-c", rules], stdin=script)
-    return (secrets, *judge(result, secrets))
+    stored = STORED[dialect](script)
+    secrets = set(stored) - {"MASKED"}
+    result = run([binary, "--dialect", assume or dialect, "-c", rules], stdin=script)
+    reloaded = STORED[dialect](result.stdout)
+    outcome, leaked, error = judge(result, secrets, reloaded)
+    return secrets, outcome, leaked, error, notes(outcome, stored, reloaded, secrets)
 
 
-def judge(result, secrets):
-    """(outcome, leaked secrets, first error line) of a run on a case."""
+def judge(result, secrets, reloaded):
+    """(outcome, leaked secrets, first error line) of a run on a case, given
+    what its output stores. Each leaked secret says how it was found: in the
+    text of the output, in what the output stores, or both."""
     output = result.stdout.decode(errors="replace")
-    leaked = sorted(secret for secret in secrets if secret in output)
+    leaked = []
+    for secret in sorted(secrets):
+        found = [how for how, hit in (("text", secret in output), ("load", secret in reloaded)) if hit]
+        if found:
+            leaked.append(f"{secret} ({'+'.join(found)})")
     errors = [line for line in result.stderr.decode(errors="replace").splitlines() if "error" in line]
     if leaked:
         outcome = "LEAK"
@@ -190,6 +266,19 @@ def judge(result, secrets):
     else:
         outcome = "masked"
     return outcome, leaked, errors[0] if errors else ""
+
+
+def notes(outcome, stored, reloaded, secrets):
+    """What an output stores that it should not: values other than the
+    rule's that are not secrets, or, for a masked case, fewer rows than the
+    script."""
+    found = []
+    other = sorted(set(reloaded) - secrets - {"MASKED"})
+    if other:
+        found.append(f"other values stored: {other}")
+    if outcome == "masked" and len(reloaded) != len(stored):
+        found.append(f"rows stored: {len(stored)} by the script, {len(reloaded)} by the output")
+    return found
 
 
 def mysqldump_layout(body):
@@ -209,17 +298,25 @@ def compare_myanon(binary, myanon, rules, myanon_rules):
         script = (MYSQLDUMP_SCHEMA.encode() if isinstance(body, bytes) else MYSQLDUMP_SCHEMA) + body
         if isinstance(script, str):
             script = script.encode()
-        secrets = stored_mysql(script) - {"MASKED"}
+        stored = stored_mysql(script)
+        secrets = set(stored) - {"MASKED"}
         outcomes = []
         for tool, command in (
             ("GhostDump", [binary, "--dialect", "mysql", "-c", rules]),
             ("myanon", [myanon, "-f", myanon_rules]),
         ):
-            outcome, leaked, _ = judge(run(command, stdin=script), secrets)
+            result = run(command, stdin=script)
+            reloaded = stored_mysql(result.stdout)
+            outcome, leaked, _ = judge(result, secrets, reloaded)
+            extra = notes(outcome, stored, reloaded, secrets)
             counts[tool][outcome] = counts[tool].get(outcome, 0) + 1
-            outcomes.append(f"{tool} {outcome}" + (f" {leaked}" if leaked else ""))
-        stored = ", ".join(sorted(secrets)) or "-"
-        print(f"{name:40} stored: {stored:28} {'; '.join(outcomes)}")
+            outcomes.append(
+                f"{tool} {outcome}"
+                + (f" {leaked}" if leaked else "")
+                + (f" [{'; '.join(extra)}]" if extra else "")
+            )
+        shown = ", ".join(sorted(secrets)) or "-"
+        print(f"{name:40} stored: {shown:28} {'; '.join(outcomes)}")
     for tool, tally in counts.items():
         print(f"{tool}: " + ", ".join(f"{n} {outcome}" for outcome, n in sorted(tally.items())))
     return counts["GhostDump"].get("LEAK", 0)
@@ -232,6 +329,10 @@ def main():
     )
     parser.add_argument("--dialects", default="postgres,mysql,sqlite")
     parser.add_argument("--myanon", help="compare with this myanon binary on the MySQL cases")
+    parser.add_argument(
+        "--assume", choices=sorted(STORED), help="read the cases of the other dialects as this one"
+    )
+    parser.add_argument("--held-out", action="store_true", help="run the held-out cases instead")
     args = parser.parse_args()
     wanted = args.dialects.split(",")
 
@@ -246,24 +347,32 @@ def main():
 
     cases = [
         (name, dialect, (SCHEMA[dialect].encode() if isinstance(body, bytes) else SCHEMA[dialect]) + body)
-        for name, dialect, body in CASES
+        for name, dialect, body in (HELD_OUT if args.held_out else CASES)
     ]
-    cases += FULL_SCRIPTS
+    if not args.held_out:
+        cases += FULL_SCRIPTS
     counts = {}
+    noted = 0
     with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as rules:
         rules.write(RULES)
     try:
         for name, dialect, script in cases:
-            if dialect not in wanted:
+            if dialect not in wanted or dialect == args.assume:
                 continue
-            secrets, outcome, leaked, error = check(args.binary, rules.name, dialect, script)
+            secrets, outcome, leaked, error, extra = check(
+                args.binary, rules.name, dialect, script, args.assume
+            )
             counts[outcome] = counts.get(outcome, 0) + 1
+            noted += bool(extra)
             stored = ", ".join(sorted(secrets)) or "-"
             detail = f" {leaked}" if leaked else (f"  {error[:80]}" if error else "")
             print(f"{outcome:8} {dialect:8} {name:40} stored: {stored}{detail}")
+            for note in extra:
+                print(f"{'':8} {note}")
     finally:
         os.unlink(rules.name)
-    print(", ".join(f"{count} {outcome}" for outcome, count in sorted(counts.items())))
+    summary = ", ".join(f"{count} {outcome}" for outcome, count in sorted(counts.items()))
+    print(summary + (f"; {noted} with notes" if noted else ""))
     sys.exit(1 if counts.get("LEAK") else 0)
 
 

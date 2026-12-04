@@ -279,6 +279,10 @@ def main():
                     if config is None and threads not in (None, 1):
                         continue
                     flags = CONFIG_FLAGS.get(name, [])
+                    # Generated dumps have no header to detect the dialect from;
+                    # the baseline build predates --dialect.
+                    if not (args.dump or baseline):
+                        flags = flags + ["--dialect", "postgres"]
                     for _ in range(args.warmup):
                         for _, binary in binaries:
                             run_once(binary, config, dump, threads, flags)

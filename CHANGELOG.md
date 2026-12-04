@@ -43,12 +43,14 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - Data headers with a quoted name that holds a space, or with `OVERRIDING SYSTEM VALUE` (`pg_dump --column-inserts` on identity columns), were refused; `COPY ... FROM STDOUT` was not read as data.
 - A MySQL delimiter made of letters (`DELIMITER T`) made the parser panic.
 - The noise parameter, computed in `f64`, could exceed ε by about 10^-16, relative; the `f64` sampler wrote `inf` when its noise overflowed; with consistent noise, −0 and 0 got different noise.
+- With rules, a run stopped at the `\encoding SQL_ASCII` that pg_dump and pg_dumpall write before connecting to a database whose name holds a character other than a letter, a digit, `_` or `.`, such as `shop-db`. That line is now read; any other `\encoding` still stops a run.
 
 ### Security
 
 - Values are masked from their bytes. They used to be decoded as UTF-8, so different values that are not valid UTF-8 got one `hmac` pseudonym (the `_binary` values of a mysqldump, LATIN1 text of a pg_dump); with rules, a dump in an encoding other than UTF-8 is now refused.
 - With `mysqldump --databases`, rows name no schema and follow a `USE`; rules that named the schema did not apply, and the rows passed in clear.
 - 22 of 73 scripts written by hand leaked a stored value through psql, mysql or sqlite3: version comments, `--` without a space, sqlite3's `#` lines, client commands, and settings that change how strings are read. None leaks now. With rules, these now stop the run: statements that write to a table with rules in a form that cannot be masked (`UPDATE`, `INSERT ... SELECT`, `CREATE TABLE ... AS SELECT`), values written after the rows (`ON DUPLICATE KEY UPDATE`), settings that change how strings are read, and client commands that dump tools do not write.
+- With rules, a dump without the markers of its dialect was read as PostgreSQL, and a MySQL or SQLite dump could pass in clear: on the output of `mysqldump --compact --no-create-info --complete-insert --skip-quote-names`, a `\'` did not end a string where mysql ends it, and the names after it were written in clear with exit status 0. A masking run with rules now refuses such a dump and asks for `--dialect`; without rules, and in `check`, `init`, `estimate` and `persons`, which write no value of a row, the dialect is still guessed with a warning.
 - A misspelt optional key of a rule, such as `null_polcy = "generate"`, was ignored without a word, so the rule protected less than it said: here, NULL values kept their pattern. Such keys are now errors.
 - Names from the dump reach the terminal with their control characters escaped: a quoted name could hold escape sequences that recolor the terminal or move its cursor.
 - The CI workflows run with a read-only token.

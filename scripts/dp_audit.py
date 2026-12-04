@@ -148,7 +148,8 @@ def epsilon_lower(events, n, alpha):
 # RUNS OF THE BINARY
 # ==========================================
 def run(binary, rules, dump, out, seed=None, secret=None):
-    command = [str(binary), "-c", str(rules), "-i", str(dump), "-o", str(out)]
+    # The dumps written here have no header to detect the dialect from.
+    command = [str(binary), "--dialect", "postgres", "-c", str(rules), "-i", str(dump), "-o", str(out)]
     if seed is not None:
         command += ["--seed", str(seed)]
     env = dict(os.environ, GHOSTDUMP_LOG="error")

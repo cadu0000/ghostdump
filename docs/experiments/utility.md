@@ -480,12 +480,12 @@ Raw results: [2026-12-estimate.csv](../bench-results/2026-12-estimate.csv). Mean
 
 Median EM iterations chosen: 51, 2,351, 1,022, 276, 132 and 66 on `age`, from ε = 0.1 to 10; 0, 3,172, 1,046, 338, 292 and 346 on `hours_per_week`. Of the 120 runs, 5 reached the cap of 10,000.
 
-* **The overfitting of `age` is gone from ε = 1 on.** Its errors now fall as ε grows: the histogram distance from 0.114 at ε = 1 to 0.038 at ε = 10, where the rule of stage 2.1 stayed between 0.13 and 0.16, and the 2% range is 2.7% off at ε = 10 against 55.4%. One run of ten at ε = 5 still went to the cap, and missed the 2% range by 93%: the rule chooses without the truth, and does not always choose well.
+* **The overfitting of `age` is reduced from ε = 1 on, not gone.** The histogram distance falls as ε grows, from 0.114 at ε = 1 to 0.038 at ε = 10, where the rule of stage 2.1 stayed between 0.13 and 0.16, and the 2% range is 2.7% off at ε = 10 against 55.4%. But at ε = 5 two runs of ten ran 2,568 and 10,000 iterations, the cap, against 113 to 192 for the others, and missed the 2% range by 59% and 93%, which brings the mean error of that range to 20%: the rule chooses without the truth, and does not always choose well.
 * **Below ε = 1, it stops too early.** At ε = 0.5 the noise has a standard deviation near 280 on bounds 100 wide; the held-out likelihood gains less than its error over thousands of iterations that still improve the estimate, and the distance of `age` is 0.240 against 0.147. At ε = 0.1, where the noise is 14 times wider than the bounds, neither estimator recovers more than the mean.
 * **It recovers a spike less well.** On `hours_per_week`, the count of 40 is 75% off at ε = 10 against 44% for the rule of stage 2.1, which ran EM longer. A spike is what the extra iterations sharpen, and what the one-standard-error rule, which prefers fewer, gives up.
 * **The mean is the noisy mean**, unbiased with its standard error, and so equal to that of SQL; the deconvolved mean of stage 2.1 had less error (0.9% against 1.7% at ε = 1 on `age`), because the bounds constrain it. The deconvolved distribution is in the output for those who want it.
 
-**Cost.** On the pg_dump output of 3,000,000 rows of the [real dumps](../benchmarks.md#real-dumps), masked at ε = 1 with the rules below, `estimate` took 4.7 s with a peak of 5.1 MiB (three runs, 4.67 to 4.82 s), against 4.5 s and 5.1 MiB to mask it. The shares of `status` came within 0.002 of the true 70%, 20% and 10%, and the mean of `salary`, clamped to its bounds, within 7 of the true 4,558 (standard error 29).
+**Cost.** On the pg_dump output of 3,000,000 rows of the [real dumps](../benchmarks.md#real-dumps), masked at ε = 1 with the rules below, `estimate` took 3.8 s (3.72 to 3.95 s) with a peak of 5.0 MiB, against 3.9 s (3.77 to 3.97 s, after a first run of 6.34 s) and 5.0 MiB to mask it: medians of five runs of each in alternation, with the build of commit 21deee6, on 2 December 2026 ([raw runs](../bench-results/2026-12-cost-rerun.csv)). On the day of this stage the same build had taken 4.67 to 4.82 s in three runs of `estimate`, and 4.5 s to mask: the machine drifts more between days than within one ([noise of the machine](../benchmarks.md#noise-of-the-machine)). The shares of `status` came within 0.002 of the true 70%, 20% and 10%, and the mean of `salary`, clamped to its bounds, within 7 of the true 4,558 (standard error 29).
 
 ```toml
 [tables.users]
@@ -499,9 +499,14 @@ columns = [
 ]
 ```
 
+Each line of `cost.csv` holds the run, the step, the seconds and the peak memory in KiB:
+
 ```bash
-ghostdump -c rules.toml -i pg_dump.sql -o masked.sql
-/usr/bin/time -f "%es %MKB" ghostdump estimate -c rules.toml -i masked.sql > estimates.csv
+for run in 1 2 3 4 5; do
+  /usr/bin/time -f "$run,mask,%e,%M" -a -o cost.csv ghostdump -c rules.toml -i pg_dump.sql -o masked.sql
+  /usr/bin/time -f "$run,estimate,%e,%M" -a -o cost.csv \
+      ghostdump estimate -c rules.toml -i masked.sql > estimates.csv
+done
 ```
 
 ## Limitations

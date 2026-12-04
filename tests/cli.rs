@@ -38,6 +38,7 @@ const QUALIFIED_RULES: &str = concat!(
     "/tests/fixtures/qualified_rules.toml"
 );
 const PG_LATIN1: &[u8] = include_bytes!("fixtures/pg_dump_latin1.sql");
+const PG_CREATE_HYPHEN: &[u8] = include_bytes!("fixtures/pg_dump_create_hyphen.sql");
 const PG_LARGE_OBJECT: &[u8] = include_bytes!("fixtures/pg_dump_large_object.sql");
 const MYSQL_NBE_TRIGGER: &[u8] = include_bytes!("fixtures/mysqldump_nbe_trigger.sql");
 const TRIGGER_RULES: &str = concat!(
@@ -117,16 +118,39 @@ fn exit_statuses_tell_what_failed() {
     let status = |args: &[&str], stdin: &[u8]| run(args, None, stdin).status.code();
     assert_eq!(status(&[], dump), Some(0));
     assert_eq!(status(&["--threads", "0"], dump), Some(64));
-    assert_eq!(status(&["-c", HMAC_RULES], dump), Some(64));
     assert_eq!(
-        status(&["-c", TYPO_RULES], b"INSERT INTO users VALUES ('Ana');\n"),
+        status(&["--dialect", "postgres", "-c", HMAC_RULES], dump),
+        Some(64)
+    );
+    assert_eq!(
+        status(
+            &["--dialect", "postgres", "-c", TYPO_RULES],
+            b"INSERT INTO users VALUES ('Ana');\n"
+        ),
         Some(65)
     );
     assert_eq!(status(&["-i", "/nonexistent/dump.sql"], b""), Some(74));
-    assert_eq!(status(&["-c", "/nonexistent/rules.toml"], dump), Some(74));
+    assert_eq!(
+        status(
+            &["--dialect", "postgres", "-c", "/nonexistent/rules.toml"],
+            dump
+        ),
+        Some(74)
+    );
     assert_eq!(status(&["-o", "/dev/full"], dump), Some(74));
-    assert_eq!(status(&["-c", INVALID_RULES], dump), Some(78));
-    assert_eq!(status(&["-c", TYPO_RULES, "--strict"], dump), Some(78));
+    // With rules, a dump whose dialect cannot be detected is refused.
+    assert_eq!(status(&["-c", TYPO_RULES], dump), Some(65));
+    assert_eq!(
+        status(&["--dialect", "postgres", "-c", INVALID_RULES], dump),
+        Some(78)
+    );
+    assert_eq!(
+        status(
+            &["--dialect", "postgres", "-c", TYPO_RULES, "--strict"],
+            dump
+        ),
+        Some(78)
+    );
 }
 
 /// The output file is written next to its target and renamed over it at
@@ -142,8 +166,15 @@ fn only_a_run_that_succeeds_writes_the_output_file() {
     let refused = b"INSERT INTO users (name) VALUES ('Ana');\nINSERT INTO users VALUES ('Bea');\n";
 
     for args in [
-        &["-c", TYPO_RULES, "-o", path(&target)][..],
-        &["-c", TYPO_RULES, "-o", path(&new)],
+        &[
+            "--dialect",
+            "postgres",
+            "-c",
+            TYPO_RULES,
+            "-o",
+            path(&target),
+        ][..],
+        &["--dialect", "postgres", "-c", TYPO_RULES, "-o", path(&new)],
     ] {
         let output = run(args, None, refused);
         assert_eq!(output.status.code(), Some(65), "{}", stderr(&output));
@@ -154,13 +185,29 @@ fn only_a_run_that_succeeds_writes_the_output_file() {
         );
     }
     let strict = run(
-        &["-c", TYPO_RULES, "--strict", "-o", path(&target)],
+        &[
+            "--dialect",
+            "postgres",
+            "-c",
+            TYPO_RULES,
+            "--strict",
+            "-o",
+            path(&target),
+        ],
         None,
         masked,
     );
     assert_eq!(strict.status.code(), Some(78));
     let dry_run = run(
-        &["-c", TYPO_RULES, "--dry-run", "-o", path(&target)],
+        &[
+            "--dialect",
+            "postgres",
+            "-c",
+            TYPO_RULES,
+            "--dry-run",
+            "-o",
+            path(&target),
+        ],
         None,
         masked,
     );
@@ -168,7 +215,18 @@ fn only_a_run_that_succeeds_writes_the_output_file() {
     assert_eq!(fs::read_to_string(&target).unwrap(), "previous\n");
     assert!(!new.exists());
 
-    let written = run(&["-c", TYPO_RULES, "-o", path(&target)], None, masked);
+    let written = run(
+        &[
+            "--dialect",
+            "postgres",
+            "-c",
+            TYPO_RULES,
+            "-o",
+            path(&target),
+        ],
+        None,
+        masked,
+    );
     assert!(written.status.success(), "{}", stderr(&written));
     assert_eq!(
         fs::read_to_string(&target).unwrap(),
@@ -429,7 +487,11 @@ fn blank_secret_is_rejected() {
 #[test]
 fn short_secret_only_warns() {
     let dump = b"INSERT INTO users (id) VALUES (1);\n";
-    let output = run(&["-c", HMAC_RULES], Some("short"), dump);
+    let output = run(
+        &["--dialect", "postgres", "-c", HMAC_RULES],
+        Some("short"),
+        dump,
+    );
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert!(stderr(&output).contains("shorter than 16 bytes"));
@@ -468,11 +530,48 @@ fn log_level_can_be_overridden() {
     assert!(!stderr(&output).contains("Starting GhostDump"));
 }
 
+/// With rules, a dump without the markers of its dialect is refused rather
+/// than read as PostgreSQL. This is the output of mysqldump with `--compact
+/// --no-create-info --complete-insert --skip-quote-names`: read as
+/// PostgreSQL, its `\'` did not end a string where mysql ends it, and the
+/// names after it were written in clear.
+#[test]
+fn an_undetected_dialect_is_refused_with_rules() {
+    let dump = b"INSERT INTO users (id, name, note) VALUES \
+        (1,'Ana','it\\'s fine'),(2,'Bob','back\\\\slash'),(3,'O\\'Carol','x');\n";
+
+    let refused = run(&["-c", DUMP_FORMS_RULES], None, dump);
+    assert_eq!(
+        refused.status.code(),
+        Some(65),
+        "stderr: {}",
+        stderr(&refused)
+    );
+    assert!(refused.stdout.is_empty());
+    assert!(stderr(&refused).contains("--dialect"));
+
+    let masked = run(&["--dialect", "mysql", "-c", DUMP_FORMS_RULES], None, dump);
+    assert!(masked.status.success(), "stderr: {}", stderr(&masked));
+    let masked = String::from_utf8_lossy(&masked.stdout);
+    for name in ["Ana", "Bob", "Carol"] {
+        assert!(!masked.contains(name), "{masked}");
+    }
+
+    // Without rules nothing is masked, and the copy may guess.
+    let copied = run(&[], None, dump);
+    assert!(copied.status.success());
+    assert_eq!(copied.stdout, dump);
+}
+
 #[test]
 fn logs_never_contain_column_values() {
     let dump = b"INSERT INTO users (salary) VALUES ('Batman-Secret-123');\n";
     for flags in [&[][..], &["-v"][..]] {
-        let args: Vec<&str> = ["-c", DP_RULES].iter().chain(flags).copied().collect();
+        let args: Vec<&str> = ["--dialect", "postgres", "-c", DP_RULES]
+            .iter()
+            .chain(flags)
+            .copied()
+            .collect();
         let output = run(&args, None, dump);
 
         assert!(output.status.success(), "stderr: {}", stderr(&output));
@@ -550,7 +649,7 @@ fn invalid_rules_stop_before_reading_data() {
 fn f64_sampler_needs_the_hidden_experiment_option() {
     let dump = b"INSERT INTO users (salary) VALUES (10);\n";
 
-    let refused = run(&["-c", F64_RULES], None, dump);
+    let refused = run(&["--dialect", "postgres", "-c", F64_RULES], None, dump);
     assert!(!refused.status.success());
     assert!(refused.stdout.is_empty());
     assert!(
@@ -559,7 +658,17 @@ fn f64_sampler_needs_the_hidden_experiment_option() {
         stderr(&refused)
     );
 
-    let allowed = run(&["-c", F64_RULES, "--experimental-f64-sampler"], None, dump);
+    let allowed = run(
+        &[
+            "--dialect",
+            "postgres",
+            "-c",
+            F64_RULES,
+            "--experimental-f64-sampler",
+        ],
+        None,
+        dump,
+    );
     assert!(allowed.status.success(), "stderr: {}", stderr(&allowed));
     assert!(
         stderr(&allowed).contains("never on real data"),
@@ -574,7 +683,7 @@ fn f64_sampler_needs_the_hidden_experiment_option() {
 #[test]
 fn non_numeric_dp_values_are_counted_once() {
     let dump = b"INSERT INTO users (salary) VALUES ('a'), ('b'), (30);\n";
-    let output = run(&["-c", DP_RULES], None, dump);
+    let output = run(&["--dialect", "postgres", "-c", DP_RULES], None, dump);
     let stderr = stderr(&output);
 
     assert!(output.status.success(), "stderr: {stderr}");
@@ -632,8 +741,15 @@ fn zero_threads_are_rejected() {
 #[test]
 fn noise_is_reproducible_only_with_a_seed() {
     let dump = b"INSERT INTO users (salary) VALUES (10), (20), (30);\n";
-    let seeded = |seed: &str| run(&["-c", DP_RULES, "--seed", seed], None, dump).stdout;
-    let unseeded = || run(&["-c", DP_RULES], None, dump).stdout;
+    let seeded = |seed: &str| {
+        run(
+            &["--dialect", "postgres", "-c", DP_RULES, "--seed", seed],
+            None,
+            dump,
+        )
+        .stdout
+    };
+    let unseeded = || run(&["--dialect", "postgres", "-c", DP_RULES], None, dump).stdout;
 
     assert_eq!(seeded("7"), seeded("7"));
     assert_ne!(seeded("7"), seeded("8"));
@@ -651,8 +767,16 @@ fn progress_flag_keeps_stdout_clean() {
 #[test]
 fn consistent_noise_repeats_across_runs_and_rows() {
     let dump = b"INSERT INTO users (salary) VALUES (10), (20), (10);\n";
-    let first = run(&["-c", CONSISTENT_RULES], Some(GOLDEN_SECRET), dump);
-    let second = run(&["-c", CONSISTENT_RULES], Some(GOLDEN_SECRET), dump);
+    let first = run(
+        &["--dialect", "postgres", "-c", CONSISTENT_RULES],
+        Some(GOLDEN_SECRET),
+        dump,
+    );
+    let second = run(
+        &["--dialect", "postgres", "-c", CONSISTENT_RULES],
+        Some(GOLDEN_SECRET),
+        dump,
+    );
 
     assert!(first.status.success(), "stderr: {}", stderr(&first));
     assert_eq!(first.stdout, second.stdout);
@@ -668,7 +792,11 @@ fn consistent_noise_repeats_across_runs_and_rows() {
     assert_eq!(values[0], values[2], "{text}");
     assert_ne!(values[0], values[1], "{text}");
 
-    let without_secret = run(&["-c", CONSISTENT_RULES], None, dump);
+    let without_secret = run(
+        &["--dialect", "postgres", "-c", CONSISTENT_RULES],
+        None,
+        dump,
+    );
     assert!(!without_secret.status.success());
 }
 
@@ -688,7 +816,11 @@ fn startup_summary_states_the_privacy_budget() {
 #[test]
 fn randomized_response_writes_only_declared_categories() {
     let dump = b"INSERT INTO users (id, status) VALUES (1, 'ACTIVE'), (2, 'BANNED'), (3, NULL);\n";
-    let output = run(&["-c", RR_RULES, "--seed", "3"], None, dump);
+    let output = run(
+        &["--dialect", "postgres", "-c", RR_RULES, "--seed", "3"],
+        None,
+        dump,
+    );
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
@@ -711,7 +843,7 @@ fn randomized_response_writes_only_declared_categories() {
 fn unused_rules_warn_and_fail_with_strict() {
     let dump = b"INSERT INTO Users (Name, email) VALUES ('Ana', 'a@x.com');\n";
 
-    let output = run(&["-c", TYPO_RULES], None, dump);
+    let output = run(&["--dialect", "postgres", "-c", TYPO_RULES], None, dump);
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     // The name is masked whatever its case; the misspelt rule is reported.
     assert_eq!(
@@ -724,7 +856,11 @@ fn unused_rules_warn_and_fail_with_strict() {
         "{warnings}"
     );
 
-    let strict = run(&["-c", TYPO_RULES, "--strict"], None, dump);
+    let strict = run(
+        &["--dialect", "postgres", "-c", TYPO_RULES, "--strict"],
+        None,
+        dump,
+    );
     assert!(!strict.status.success());
     assert!(stderr(&strict).contains("--strict"), "{}", stderr(&strict));
 }
@@ -937,7 +1073,11 @@ fn rows_inside_mysql_version_comments_are_masked() {
 #[test]
 fn client_commands_stop_the_run_with_rules() {
     let dump = b"\\echo it's\nINSERT INTO users (name) VALUES ('Ana');\n";
-    let refused = run(&["-c", PG_RULES], Some(GOLDEN_SECRET), dump);
+    let refused = run(
+        &["--dialect", "postgres", "-c", PG_RULES],
+        Some(GOLDEN_SECRET),
+        dump,
+    );
     assert!(!refused.status.success());
     assert!(
         stderr(&refused).contains("`\\echo`"),
@@ -994,6 +1134,41 @@ fn triggers_without_backslash_escapes_stop_the_run() {
         "{stdout}"
     );
     assert!(!stdout.contains("Secret"), "{stdout}");
+}
+
+/// `pg_dump --create` of a database named with a hyphen switches psql to
+/// `SQL_ASCII` before its `\connect`, and sets `client_encoding` again after
+/// it. A run masks the rows after that; any other `\encoding` stops it.
+#[test]
+fn pg_dump_create_of_a_database_named_with_a_hyphen_is_masked() {
+    let output = run(&["-c", TRIGGER_RULES], None, PG_CREATE_HYPHEN);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stdout
+            .contains("\\encoding SQL_ASCII\n\\connect -reuse-previous=on \"dbname='shop-db'\"\n"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("1\tMASKED\n2\tMASKED\n"), "{stdout}");
+    assert!(!stdout.contains("Ana Silva") && !stdout.contains("Bia Souza"));
+
+    let other = String::from_utf8_lossy(PG_CREATE_HYPHEN)
+        .replace("\\encoding SQL_ASCII", "\\encoding SJIS")
+        .into_bytes();
+    let refused = run(&["-c", TRIGGER_RULES], None, &other);
+    assert_eq!(
+        refused.status.code(),
+        Some(65),
+        "stderr: {}",
+        stderr(&refused)
+    );
+    assert!(
+        stderr(&refused).contains("`\\encoding`"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(other.starts_with(&refused.stdout));
+    assert!(!String::from_utf8_lossy(&refused.stdout).contains("Ana Silva"));
 }
 
 /// `mysqldump --databases` names the database once, in a `USE`, and the

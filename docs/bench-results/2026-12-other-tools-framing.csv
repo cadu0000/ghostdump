@@ -16,7 +16,7 @@ my \g terminator,myanon,refused,0,2
 my \g terminator,nxs-data-anonymizer,LEAK,2,2
 my \g terminator,anonymize-mysqldump,LEAK,2,2
 my double-quoted string,GhostDump,masked,0,1
-my double-quoted string,myanon,refused,0,1
+my double-quoted string,myanon,LEAK,1,1
 my double-quoted string,nxs-data-anonymizer,masked,0,1
 my double-quoted string,anonymize-mysqldump,masked,0,1
 my backslash before quote end,GhostDump,masked,0,1

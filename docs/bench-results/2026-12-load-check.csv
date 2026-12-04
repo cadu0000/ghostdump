@@ -1,0 +1,13 @@
+engine,keys,clamp_output,users_before,orders_before,joined_before,distinct_emails_before,users_after,orders_after,joined_after,distinct_emails_after,errors_type,errors_unique,errors_check,errors_foreign_key,errors_length,errors_other
+postgres,integer,false,2000,6000,6000,2000,0,0,0,0,2,0,0,0,0,0
+postgres,integer,true,2000,6000,6000,2000,0,0,0,0,2,0,0,0,0,0
+postgres,text,false,2000,6000,6000,2000,0,0,0,0,0,0,2,0,0,0
+postgres,text,true,2000,6000,6000,2000,2000,6000,6000,1805,0,1,0,0,0,0
+mysql,integer,false,2000,6000,6000,2000,0,0,0,0,0,0,2,0,0,0
+mysql,integer,true,2000,6000,6000,2000,0,0,0,0,0,2,0,0,0,0
+mysql,text,false,2000,6000,6000,2000,0,0,0,0,0,0,2,0,0,0
+mysql,text,true,2000,6000,6000,2000,0,6000,0,0,0,1,0,0,0,0
+sqlite,integer,false,2000,6000,6000,2000,0,0,0,0,8000,0,0,0,0,0
+sqlite,integer,true,2000,6000,6000,2000,0,0,0,0,8000,0,0,0,0,0
+sqlite,text,false,2000,6000,6000,2000,1318,3973,2610,1318,0,104,2605,0,0,0
+sqlite,text,true,2000,6000,6000,2000,1795,6000,5410,1795,0,205,0,0,0,0

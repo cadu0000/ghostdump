@@ -20,7 +20,7 @@ The dumps are built in memory: 20,000 rows shaped like the generator's `users` t
 
 ### Reference machine
 
-Cloud container, 4 vCPUs (Intel Xeon @ 2.10 GHz), 15 GB of memory, Linux 6.18, rustc 1.97, release profile. The machine is shared; its noise is measured in [controlled runs](#controlled-runs-stage-28): two copies of one binary differ by up to 4% in median time, and a single run varies by 4 to 8%. Criterion's intervals do not include that drift: `engine/insert/no_rules`, which hashes no value, came out 11% faster in a run minutes after the one before it, across the HMAC change of stage 2.8.
+Cloud container, 4 vCPUs (Intel Xeon @ 2.10 GHz), 15.7 GiB of memory, Linux 6.18, rustc 1.97, release profile. The machine is shared; its noise is measured in [controlled runs](#controlled-runs-stage-28): two copies of one binary differ by up to 4% in median time, and a single run varies by 4 to 8%. Criterion's intervals do not include that drift: `engine/insert/no_rules`, which hashes no value, came out 11% faster in a run minutes after the one before it, across the HMAC change of stage 2.8.
 
 ### Results (November 2026, commit `41fd2a1`)
 
@@ -182,7 +182,7 @@ GhostDump therefore uses mimalloc, whose heaps are per thread, as the global all
 
 Stage 2.8 of the [roadmap](roadmap.md) asked for a dedicated machine or a declared noise, 10^7 rows, CPU profiles, and a decision on the chunked parser taken with that data. There is no dedicated machine, so the noise of the shared one is measured and stated, builds are compared in alternation, run by run, and the comparisons that must not depend on the machine count instructions. Unless a table says otherwise, the runs are of commit `41fd2a1`, on the reference machine:
 
-* Cloud container, 4 vCPUs, Intel Xeon @ 2.10 GHz (family 6, model 207, with the SHA and AVX-512 extensions), 15 GB of memory and no swap, Linux 6.18, rustc 1.97, release profile.
+* Cloud container, 4 vCPUs, Intel Xeon @ 2.10 GHz (family 6, model 207, with the SHA and AVX-512 extensions), 15.7 GiB of memory and no swap, Linux 6.18, rustc 1.97, release profile.
 * The virtual machine exposes no hardware performance counters (`/sys/bus/event_source/devices` has no `cpu`), so instructions are counted with callgrind (valgrind 3.22) and profiles are sampled with perf 6.8 on the software event `cpu-clock`.
 * Dumps from `sql_generator.py` with seed 42; "rows" counts data rows, users plus orders (three per user). Output to `/dev/null`.
 
@@ -213,6 +213,7 @@ python3 scripts/bench_report.py pairs aa.csv
 * **Two copies of one binary differ by −3.7% to +0.6%, and every interval holds zero.** The intervals are 5 to 12 points wide: with 20 runs per build, a difference of a few percent is within the noise of this machine.
 * **A single run varies by 4 to 8%** (CV of the wall time), so one run against one run says nothing about differences of that size.
 * With one thread, CPU time varies as much as wall time; with three, less (CV 3–5% against 5–8%).
+* **Between days the machine drifts more than within one.** The build of commit 21deee6 ran `estimate` on the pg_dump output of 3,000,000 rows in 4.67–4.82 s in three runs on the day of stage 2.5, and in 3.72–3.95 s in five runs on 2 December 2026, about 20% less; its masking of that dump went from 4.5 s to a median of 3.91 s. Comparisons here alternate their runs within one session; absolute times from different days differ by more than the noise above ([raw runs](bench-results/2026-12-cost-rerun.csv)).
 
 ### Instructions per row
 
@@ -321,6 +322,69 @@ Raw runs in [bench-results/2026-11-real.csv](bench-results/2026-11-real.csv).
 * **Real dumps run at the speed of the generated ones of their format**: with every rule and one thread, pg_dump's in 5.13 s against 4.94 s for the generated COPY, mysqldump's in 6.78 s against 6.90 s for the generated INSERT. Lines of a megabyte cost nothing measurable.
 * **With three threads, every rule costs 2–9% over a copy without rules** (2.49 s against 2.44 s for mysqldump, 1.75 s against 1.61 s for pg_dump), and the reading thread is on the CPU 98% of the time.
 
+### Output size
+
+What a masked dump costs to store and to move: the four dumps of 3,000,000 rows above, the generated COPY and INSERT dumps and the real ones, masked with every rule (`full`, seed 1), measured as written and compressed with gzip at its default level; then the COPY dump with `full` less its four `hmac` rules (`no_hmac`), and with those four alone (`only_hmac`).
+
+```bash
+python3 scripts/output_size.py --out output-size.csv \
+    insert:postgres:insert/dump.sql:insert/full.toml mysqldump:mysql:mysqldump.sql:insert/full.toml \
+    copy:postgres:copy/dump.sql:copy/full.toml pg_dump:postgres:pg_dump.sql:copy/full.toml \
+    copy:postgres:copy/dump.sql:no_hmac.toml copy:postgres:copy/dump.sql:only_hmac.toml
+```
+
+Raw results in [bench-results/2026-12-output-size.csv](bench-results/2026-12-output-size.csv) (build `e85e09f`).
+
+| Dump | Rules | Input (MiB) | Output (MiB) | Change | Input, gzip (MiB) | Output, gzip (MiB) | Change |
+|---|---|---|---|---|---|---|---|
+| INSERT | `full` | 264.3 | 533.5 | +102% | 46.3 | 250.8 | +441% |
+| MYSQLDUMP | `full` | 250.0 | 519.2 | +108% | 46.2 | 248.4 | +438% |
+| COPY | `full` | 221.2 | 490.4 | +122% | 44.6 | 241.9 | +442% |
+| PG_DUMP | `full` | 221.2 | 490.4 | +122% | 44.6 | 241.9 | +442% |
+| COPY | `no_hmac` | 221.2 | 210.0 | −5% | 44.6 | 60.7 | +36% |
+| COPY | `only_hmac` | 221.2 | 501.6 | +127% | 44.6 | 225.7 | +406% |
+
+* **With every rule, a masked dump is about twice its input, and 5.4 times its input once both are compressed.**
+* **The keys make the difference.** `hmac` writes 64 hexadecimal digits for every key: its four rules alone add 127%, and compress far less than the keys they replace. Without them, the masked dump is 5% smaller than its input, but 36% larger compressed, as the synthetic values compress less than the generated ones.
+
+### Randomized response by k and ε
+
+`randomized_response` draws a uniform candidate and keeps it at once if it is the true category, and with probability e^-ε otherwise: a declared category takes k / (1 + (k − 1) e^-ε) candidates on average, which grows to k as ε grows; a value outside the categories takes one. A dump of 1,000,000 rows of one category column, drawn uniformly from k declared ones, masked with one thread, in alternation with a copy without rules and a constant (`fixed`), 5 runs each after one warm-up (build `e85e09f`):
+
+```bash
+python3 scripts/rr_cost.py --out rr-cost.csv
+```
+
+Raw runs in [bench-results/2026-12-rr-cost.csv](bench-results/2026-12-rr-cost.csv). Median seconds for 1,000,000 values, and in brackets the candidates per value:
+
+| k | No rules | `fixed` | ε = 0.1 | ε = 0.5 | ε = 1 | ε = 2 | ε = 5 | ε = 10 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 0.08 | 0.15 | 0.23 (1.05) | 0.25 (1.24) | 0.29 (1.46) | 0.32 (1.76) | 0.35 (1.99) | 0.36 (2.00) |
+| 4 | 0.10 | 0.16 | 0.25 (1.08) | 0.29 (1.42) | 0.37 (1.90) | 0.52 (2.84) | 0.69 (3.92) | 0.70 (4.00) |
+| 16 | 0.11 | 0.17 | 0.27 (1.10) | 0.35 (1.58) | 0.50 (2.45) | 0.94 (5.28) | 2.28 (14.53) | 2.48 (15.99) |
+| 64 | 0.09 | 0.16 | 0.30 (1.10) | 0.39 (1.63) | 0.56 (2.65) | 1.17 (6.72) | 7.14 (44.93) | 9.97 (63.82) |
+
+* **The cost follows the candidates**: about 0.155 µs per candidate over the cost of `fixed` (least squares over the 24 cells). At ε ≤ 1 a value takes at most 2.65 candidates and 0.56 µs; at ε = 10 it takes nearly k, and 64 categories cost 10 µs per value, 60 times a constant.
+* **The time of a value depends on whether it is a declared category.** That is outside the [threat model](guarantees.md), which leaves out the time a run takes. A sampler that draws the true category with probability p, and otherwise one of the other k − 1, needs no rejection over the categories; it is not implemented.
+
+### Masking in a pipe
+
+What masking adds to the dump itself: pg_dump and mysqldump write the databases of the [real dumps](#real-dumps) (3,000,000 rows) to standard output, alone or through GhostDump with every rule (`full`), with one and with three masking threads, writing to `/dev/null`; wall time of the whole pipe, 5 runs each after one warm-up, in alternation (build `e85e09f`):
+
+```bash
+PGHOST=/var/run/postgresql python3 scripts/pipe_cost.py --pg-database bench \
+    --mysql-database bench --rules full.toml --out pipe.csv
+```
+
+Raw runs in [bench-results/2026-12-pipe.csv](bench-results/2026-12-pipe.csv).
+
+| Dump tool | Alone (s) | With GhostDump, 1 thread (s) | With GhostDump, 3 threads (s) |
+|---|---|---|---|
+| pg_dump | 1.28 | 4.91 (+284%) | 2.21 (+73%) |
+| mysqldump | 2.05 | 6.92 (+238%) | 3.77 (+84%) |
+
+* **GhostDump, not the dump tool, bounds the pipe.** pg_dump writes its 232 MB in 1.28 s; masking every rule takes longer, and with three threads the pipe takes 1.7 to 1.8 times as long as the dump alone. The dump tool, the database server and GhostDump's threads share the 4 vCPUs, so the pipe with three threads (2.21 s) is slower than GhostDump alone on the same dump read from a file (1.75 s, [real dumps](#real-dumps)).
+
 ### Against a parser that builds an AST
 
 The first paper contrasted streaming with parsers that build the syntax tree (AST) of the whole dump, whose memory grows with the input. To measure it, `scripts/ast_roundtrip` parses a dump with sqlparser 0.64.0, a general SQL parser for Rust, and prints it back, without masking anything: the least an AST-based masker does. With `whole` it keeps the AST of every statement until the input ends, as a parser of the whole file does; with `statement` it prints each statement once parsed. One run each, peak memory from GNU time (`%M`):
@@ -331,20 +395,21 @@ cargo build --release --manifest-path scripts/ast_roundtrip/Cargo.toml
     < dump.sql > /dev/null
 ```
 
-Raw results in [bench-results/2026-11-ast.csv](bench-results/2026-11-ast.csv); GhostDump's times are the medians of the runs above, on the same dumps.
+The rows of 3,000,000 rows are the medians of five runs of each, sqlparser and GhostDump in alternation, on 2 December 2026, with the build of commit e85e09f ([bench-results/2026-12-ast-rerun.csv](bench-results/2026-12-ast-rerun.csv)); the memory of the tree varied by less than 1 MiB between runs. The rows of 300,000 rows are single runs of November 2026 ([bench-results/2026-11-ast.csv](bench-results/2026-11-ast.csv)), against GhostDump's medians of the runs above.
 
 | Dump | Rows | Size | AST, `whole` | AST, `statement` | GhostDump, no rules | GhostDump, every rule |
 | --- | --- | --- | --- | --- | --- | --- |
 | INSERT | 300,000 | 26 MiB | 1.79 s, 638 MiB | 2.01 s, 59 MiB | 0.26 s, 4.6 MiB | 0.69 s, 4.7 MiB |
-| INSERT | 3,000,000 | 264 MiB | 19.50 s, 6,127 MiB | 16.97 s, 59 MiB | 2.66 s, 4.7 MiB | 6.90 s, 4.7 MiB |
-| mysqldump | 3,000,000 | 250 MiB | 18.59 s, 6,118 MiB | 16.21 s, 56 MiB | 2.44 s, 4.7 MiB | 6.78 s, 4.7 MiB |
+| INSERT | 3,000,000 | 264 MiB | 20.98 s, 6,126 MiB | 15.46 s, 58 MiB | 2.75 s, 4.7 MiB | 6.89 s, 4.8 MiB |
+| mysqldump | 3,000,000 | 250 MiB | 20.64 s, 6,117 MiB | 14.79 s, 55 MiB | 2.54 s, 4.7 MiB | 6.79 s, 4.8 MiB |
 | COPY | 300,000 | 22 MiB | 0.15 s, 74 MiB | 0.15 s, 65 MiB | 0.16 s, 4.7 MiB | 0.44 s, 4.7 MiB |
-| COPY | 3,000,000 | 221 MiB | 1.75 s, 559 MiB | 1.52 s, 450 MiB | 1.58 s, 4.7 MiB | 4.94 s, 4.7 MiB |
-| pg_dump | 3,000,000 | 221 MiB | 1.60 s, 558 MiB | 1.66 s, 451 MiB | 1.61 s, 4.7 MiB | 5.13 s, 4.7 MiB |
+| COPY | 3,000,000 | 221 MiB | 1.73 s, 559 MiB | 1.53 s, 449 MiB | 1.60 s, 4.7 MiB | 4.77 s, 4.9 MiB |
+| pg_dump | 3,000,000 | 221 MiB | 1.57 s, 558 MiB | 1.61 s, 450 MiB | 1.59 s, 4.7 MiB | 4.68 s, 4.9 MiB |
 
 * **The AST of a whole INSERT dump takes 23 to 25 times the dump's size** (6.0 GiB for 264 MiB) and grows with it, about ten times from 300,000 to 3,000,000 rows. GhostDump's peak is the same at both sizes.
-* **One statement at a time bounds the AST by the largest statement, and a COPY block is one statement**: 59 MiB on INSERT at both sizes, but 450 MiB on COPY at 3,000,000 rows, where each block holds a whole table.
-* **Parsing and printing alone, one statement at a time, take 6.4 to 6.6 times as long as GhostDump's copy of an INSERT dump**, and 2.4 to 2.5 times as long as GhostDump with every rule. On COPY, sqlparser keeps the fields of data rows as strings without parsing them as SQL, and is as fast as GhostDump's copy.
+* **One statement at a time bounds the AST by the largest statement, and a COPY block is one statement**: 55 to 59 MiB on INSERT, but about 450 MiB on COPY at 3,000,000 rows, where each block holds a whole table.
+* **Parsing and printing alone, one statement at a time, take 5.6 to 5.8 times as long as GhostDump's copy of an INSERT dump**, and 2.2 times as long as GhostDump with every rule (same session, in alternation).
+* **The build of commit e85e09f peaks 0.2 MiB above that of 41fd2a1** with every rule on the COPY dump: 4,936–5,048 KiB against 4,716–4,820 KiB, three runs of each in alternation (`/usr/bin/time -f "%e s %M KiB" ghostdump --dialect postgres -c full.toml -i dump.sql -o /dev/null`). Other sizes were not measured with that build. On COPY, sqlparser keeps the fields of data rows as strings without parsing them as SQL, and is as fast as GhostDump's copy.
 * **sqlparser rejects statements that the dump tools write**: the `\restrict` and `\unrestrict` meta-commands of pg_dump 16.15 and mysqldump 8.0.46's `/*!40000 ALTER TABLE ... DISABLE KEYS */`. An AST-based masker needs a way around them; this program copies them as they are.
 
 This is one parser, not every AST-based tool; the sizes depend on how a parser represents values.
@@ -427,8 +492,8 @@ The [roadmap](roadmap.md) keeps the chunked parser and parallel reading for V3, 
 * The reading thread spends 68–79% of its time in the parser, which the engine calls once per byte of input (`SqlParser::handle_byte`).
 * With one thread, the parser is a quarter (COPY) to two fifths (INSERT) of the time. The criterion of task CHK, measured again in the microbenchmarks, gives 36% and 41%, at its threshold of 40%.
 
-What parallel reading can gain on the reference machine is bounded by its 4 vCPUs. With three threads and every rule (3,000,000 rows, medians of the A/A runs), a COPY run uses 5.56 s of CPU in 1.67 s, 3.3 cores, and an INSERT run 7.78 s in 2.84 s, 2.7 cores; the masking threads are busy 78% and 58% of the time. Spread over 4 cores, the same work takes at least 1.39 s and 1.94 s. Parsing in parallel does not reduce the work, so it can gain at most 17% on COPY and 31% on INSERT here; a faster sequential parser does reduce it, and is not bounded this way.
+What parallel reading can gain on the reference machine is bounded by its 4 vCPUs. With three threads and every rule (3,000,000 rows, medians of the A/A runs), a COPY run uses 5.56 s of CPU in 1.67 s, 3.3 cores, and an INSERT run 7.78 s in 2.84 s, 2.7 cores; the masking threads are busy 78% and 58% of the time. Spread over 4 cores, the same work takes at least 1.39 s and 1.94 s. Parsing in parallel does not reduce the work, so it can gain at most 17% on COPY and 32% on INSERT here (1 − 1.39/1.67 and 1 − 1.94/2.84); a faster sequential parser does reduce it, and is not bounded this way.
 
-**Decision: the chunked parser is not built in V2, and stays in V3.** On this machine it can gain at most 17–31%. A chunk cannot start at any byte: whether a byte is inside a string, a comment, a COPY block or the body of a routine depends on every byte before it, so parallel reading needs a first pass to find the statements, which the single pass rules out, or a guess of the state at each chunk's start, checked when the chunk before it ends. On a machine with more cores the bound is higher, and the gain should be measured there.
+**Decision: the chunked parser is not built in V2, and stays in V3.** On this machine it can gain at most 17–32%. A chunk cannot start at any byte: whether a byte is inside a string, a comment, a COPY block or the body of a routine depends on every byte before it, so parallel reading needs a first pass to find the statements, which the single pass rules out, or a guess of the state at each chunk's start, checked when the chunk before it ends. On a machine with more cores the bound is higher, and the gain should be measured there.
 
 What helps on every machine, and with one thread, is a faster sequential parser. In a COPY block only the end of a line changes its state, and inside quoted text only the closing quote or, where it escapes, a backslash (`Lexer::quoted_byte`), yet the parser takes one call per byte and copies each byte on its own into the row's buffer. Finding such bytes with `memchr` and copying the runs between them at once is a candidate for V3, to be measured with the instruction counts of this stage.

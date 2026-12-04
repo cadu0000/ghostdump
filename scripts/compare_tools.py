@@ -256,10 +256,11 @@ def framing(args):
             script = (cf.MYSQLDUMP_SCHEMA.encode() if isinstance(body, bytes) else cf.MYSQLDUMP_SCHEMA) + body
             if isinstance(script, str):
                 script = script.encode()
-            secrets = cf.stored_mysql(script) - {"MASKED"}
+            secrets = set(cf.stored_mysql(script)) - {"MASKED"}
             outcomes = []
             for tool, command in tools:
-                outcome, leaked, _ = cf.judge(run(command, stdin=script), secrets)
+                result = run(command, stdin=script)
+                outcome, leaked, _ = cf.judge(result, secrets, cf.stored_mysql(result.stdout))
                 rows.append({"case": name, "tool": tool, "outcome": outcome, "leaked": len(leaked),
                              "secrets": len(secrets)})
                 outcomes.append(f"{tool} {outcome}")
