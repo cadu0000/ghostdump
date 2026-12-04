@@ -67,18 +67,27 @@ impl Statement {
             .is_some_and(|first| words.iter().any(|word| first.is_word(word)))
     }
 
+    /// Whether the statement runs code, or a statement held as text, when
+    /// the dump is loaded: `DO` (a PostgreSQL code block, or a MySQL
+    /// expression, which may call a function), `CALL`, `PREPARE` and
+    /// `EXECUTE`. What that code writes cannot be seen in the dump.
+    pub fn runs_code(&self) -> bool {
+        self.starts_with(&["do", "call", "prepare", "execute"])
+    }
+
     /// Whether the statement may write data. Statements that only read
     /// (`SELECT` without `INTO`, `COPY ... TO`), that change the schema
     /// (`ALTER`, `DROP`, `RENAME`) or that create a table without a query
-    /// cannot.
+    /// cannot. `EXPLAIN ANALYZE` runs the statement it explains.
     pub fn may_write(&self) -> bool {
         let outside = outside_parentheses(&self.tokens);
         if self.starts_with(&["update", "delete", "merge", "load", "insert", "replace"]) {
             true
-        } else if self.starts_with(&["select", "with"]) {
-            // `SELECT ... INTO table`, or a `WITH` that changes data.
+        } else if self.starts_with(&["select", "with", "explain"]) {
+            // `SELECT ... INTO table`, a `WITH` that changes data, or the
+            // statement an `EXPLAIN` runs.
             self.tokens.iter().any(|token| {
-                ["into", "insert", "update", "delete", "merge"]
+                ["into", "insert", "update", "delete", "merge", "replace"]
                     .iter()
                     .any(|word| token.is_word(word))
             })

@@ -498,10 +498,11 @@ impl NormalState {
             }
             // Statements that may write data, those that change tables,
             // whose column order an INSERT without a column list relies on,
-            // and SET, which may change how the rest of the dump is read.
+            // SET, which may change how the rest of the dump is read, and
+            // those that run code or another statement.
             _ if word.is_any(&[
                 "update", "delete", "merge", "with", "select", "load", "alter", "drop", "rename",
-                "set",
+                "set", "do", "call", "prepare", "execute", "explain",
             ]) =>
             {
                 FirstWord::Handle(Handling::Hold)
