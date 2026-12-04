@@ -89,11 +89,11 @@ Raw results, one row per target: [2026-12-risk-45k.csv.gz](../bench-results/2026
 
 | Arm | ε per column | ε per row | Rows found, of 45,000 | Reidentified | 95% interval | Bound | In the top 10 | Income right | Without the target's row |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ldp | 0.1 | 0.7 | 1.5 | 0.0033% | [0.0000%, 0.0089%] | 0.017% | 0.036% | 76.2% | 76.2% |
-| ldp | 0.5 | 3.5 | 3.5 | 0.0078% | [0.0011%, 0.0167%] | 0.28% | 0.064% | 76.2% | 76.2% |
-| copy | — | ∞ | 17,866 | 39.7028% | [39.3949%, 40.0112%] | — | 89.3% | 93.5% | 87.6% |
+| ldp | 0.1 | 0.7 | 1.5 | 0.0033% | [0.0000%, 0.0089%] | 0.017% | 0.036% ± 0.004% | 76.18% ± 0.02% | 76.18% ± 0.02% |
+| ldp | 0.5 | 3.5 | 3.5 | 0.0078% | [0.0011%, 0.0167%] | 0.28% | 0.064% ± 0.014% | 76.18% ± 0.02% | 76.18% ± 0.02% |
+| copy | — | ∞ | 17,866 | 39.7028% | [39.3949%, 40.0112%] | — | 89.29% ± 0.02% | 93.50% ± 0.34% | 87.56% ± 0.28% |
 
-A row found counts 1/m when the guess is a tie among m rows, the true one among them: at ε = 0.1, two targets made up the 1.5, and at ε = 0.5 four made up the 3.5.
+A row found counts 1/m when the guess is a tie among m rows, the true one among them: at ε = 0.1, two targets made up the 1.5, and at ε = 0.5 four made up the 3.5. The last three columns are the mean over the 3 repetitions ± its standard deviation.
 
 * **The experiment now tests the bound at both budgets, and the attack stays under it.** At ε = 0.1 the upper end of the interval, 0.0089%, is below the bound of P6, 0.017%; at ε = 0.5, 0.0167% is far below 0.28%. A guess at random finds the row with probability 0.002%: at ε = 0.1 the attack does about as well as chance.
 * **The copy arm agrees with the first run**: 39.7% of 45,000 targets against 38.9% of 1,500.
