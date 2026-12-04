@@ -761,7 +761,8 @@ fn resolve_secret(args: &Args) -> Result<String, Failure> {
         Err(SecretError::Missing) => {
             return Err(Failure(
                 ExitStatus::Usage,
-                "the rules use `hmac`, but no secret was given. Pass --secret-file, -s or \
+                "the rules use the secret (`hmac`, `permutation`, `unique = true` or \
+                 `consistent = true`), but no secret was given. Pass --secret-file, -s or \
                  set GHOSTDUMP_SECRET."
                     .to_string(),
             ));

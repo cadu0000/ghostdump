@@ -52,7 +52,7 @@ pub struct Args {
         long,
         env = "GHOSTDUMP_SECRET",
         hide_env_values = true,
-        help = "HMAC secret (32 or more random bytes), needed when the rules use hmac. Other users can read it in the process list: prefer --secret-file"
+        help = "HMAC secret (32 or more random bytes), needed when the rules use hmac, permutation, unique = true or consistent = true. Other users can read it in the process list: prefer --secret-file"
     )]
     pub secret: Option<String>,
 
