@@ -151,8 +151,14 @@ fn maskers(c: &mut Criterion) {
             r#"strategy = "dp_laplace", epsilon = 1.0, bounds = [0.0, 100000.0], scale = 2"#,
         ),
         ("hmac", r#"strategy = "hmac""#),
+        ("permutation", r#"strategy = "permutation""#),
         ("faker_name", r#"strategy = "faker_name""#),
         ("cpf", r#"strategy = "cpf""#),
+        ("cpf_unique", r#"strategy = "cpf", unique = true"#),
+        (
+            "faker_email_unique",
+            r#"strategy = "faker_email", unique = true"#,
+        ),
     ];
 
     let mut group = c.benchmark_group("masker");
@@ -161,9 +167,15 @@ fn maskers(c: &mut Criterion) {
         let mut rng = StdRng::seed_from_u64(7);
         let mut stats = MaskStats::default();
         let key = HmacKey::new("bench-secret-0123456789abcdef");
+        // An integer for the permutation, a CPF for cpf, a number for the rest.
+        let input = match name {
+            "permutation" => "54321",
+            "cpf_unique" => "12345678909",
+            _ => "54321.09",
+        };
         group.bench_function(name, |b| {
             b.iter_batched(
-                || SqlValue::Raw("54321.09".into()),
+                || SqlValue::Raw(input.into()),
                 |value| masker.apply(value, &mut rng, &key, &mut stats),
                 BatchSize::SmallInput,
             )
@@ -172,5 +184,27 @@ fn maskers(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, parser, engine, codec, maskers);
+/// FF1 in radix 2 over 31 bits by the `fpe` crate, which the tests check
+/// the permutation of `permutation` against.
+fn ff1_reference(c: &mut Criterion) {
+    use aes::Aes256;
+    use fpe::ff1::{FF1, FlexibleNumeralString};
+
+    let ff1 = FF1::<Aes256>::new(&[7; 32], 2).unwrap();
+    let numerals: Vec<u16> = (0..31)
+        .rev()
+        .map(|i| ((54321u32 >> i) & 1) as u16)
+        .collect();
+    c.bench_function("ff1/fpe_crate_31_bits", |b| {
+        b.iter(|| {
+            ff1.encrypt(
+                &[],
+                &FlexibleNumeralString::from(black_box(numerals.clone())),
+            )
+            .unwrap()
+        })
+    });
+}
+
+criterion_group!(benches, parser, engine, codec, maskers, ff1_reference);
 criterion_main!(benches);

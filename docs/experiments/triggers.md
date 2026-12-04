@@ -15,7 +15,7 @@ The exit status is 1 when a statement below does not hold.
 
 ## Results
 
-All 20 statements hold:
+All 21 statements hold:
 
 | Statement | pg_dump | mysqldump | sqlite3 |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ All 20 statements hold:
 | The trigger fires on a row inserted after the load | yes | yes | yes |
 
 * **A trigger written before the rows**, by hand, fires on the masked values: on sqlite3, the audit table of the loaded dump holds `MASKED`.
-* **A literal in code is copied**: a PostgreSQL `DO` block that inserts a name into `users` passes in clear, and the only sign is the warning that the rule of `users` matched nothing.
+* **Code run at load time stops the run; code run later is copied.** Since stage 2.12, a PostgreSQL `DO` block that inserts a name into `users` stops the run with status 65, and nothing after it is written ([client framing](client-framing.md#code-run-at-load-time)); until then it passed in clear. A function whose body inserts that name is copied with the name, and the only sign is the warning that the rule of `users` matched nothing.
 
 ## What it means
 

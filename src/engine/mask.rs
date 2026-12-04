@@ -16,6 +16,7 @@ use uuid::Builder;
 use crate::codec::SqlValue;
 use crate::engine::categorical::RandomizedResponse;
 use crate::engine::laplace::LaplaceMechanism;
+use crate::engine::pseudonym::{IntegerPermutation, UniqueValue};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -62,7 +63,10 @@ pub struct MaskStats {
     pub masked_fields: usize,
     /// Values of `randomized_response` columns outside their categories.
     pub outside_categories: usize,
-    /// `non_numeric` and `outside_categories` by rule (see
+    /// Values that `permutation`, or a generator with `unique = true`,
+    /// could not map one to one, and hashed instead.
+    pub unmapped: usize,
+    /// `non_numeric`, `outside_categories` and `unmapped` by rule (see
     /// [`CompiledColumn::id`](crate::engine::config::CompiledColumn::id)).
     pub by_rule: BTreeMap<usize, RuleStats>,
 }
@@ -74,6 +78,8 @@ pub struct RuleStats {
     pub non_numeric: usize,
     /// Values outside the categories of `randomized_response`.
     pub outside_categories: usize,
+    /// Values that a keyed pseudonym could not map one to one.
+    pub unmapped: usize,
 }
 
 impl MaskStats {
@@ -82,10 +88,12 @@ impl MaskStats {
         self.non_numeric += other.non_numeric;
         self.masked_fields += other.masked_fields;
         self.outside_categories += other.outside_categories;
+        self.unmapped += other.unmapped;
         for (rule, stats) in &other.by_rule {
             let sum = self.by_rule.entry(*rule).or_default();
             sum.non_numeric += stats.non_numeric;
             sum.outside_categories += stats.outside_categories;
+            sum.unmapped += stats.unmapped;
         }
     }
 
@@ -99,6 +107,12 @@ impl MaskStats {
     pub fn count_outside_category(&mut self, rule: usize) {
         self.outside_categories += 1;
         self.by_rule.entry(rule).or_default().outside_categories += 1;
+    }
+
+    /// A value that a keyed pseudonym could not map one to one.
+    pub fn count_unmapped(&mut self, rule: usize) {
+        self.unmapped += 1;
+        self.by_rule.entry(rule).or_default().unmapped += 1;
     }
 }
 
@@ -117,6 +131,12 @@ pub enum Masker {
     /// Keeps the category, or replaces it with another one at random
     /// (`randomized_response`).
     RandomizedResponse(RandomizedResponse),
+    /// Replaces an integer with its image under a keyed permutation of a
+    /// range (`permutation`).
+    Permutation(IntegerPermutation),
+    /// Replaces the value with one of a generator's format that no other
+    /// value gets, keyed by the secret (a generator with `unique = true`).
+    Unique(UniqueValue),
 }
 
 /// Generators whose output does not depend on the original value.
@@ -166,6 +186,8 @@ impl Masker {
             },
             Masker::Laplace(mechanism) => mechanism.apply(value, rng, key, stats),
             Masker::RandomizedResponse(rr) => rr.apply(value, rng, stats),
+            Masker::Permutation(permutation) => permutation.apply(value, key, stats),
+            Masker::Unique(unique) => unique.apply(value, key, stats),
         }
     }
 
@@ -173,7 +195,9 @@ impl Masker {
     pub fn guarantee(&self) -> Guarantee {
         match self {
             Masker::Synthetic(_) | Masker::Nullify => Guarantee::InputIndependent,
-            Masker::Hmac => Guarantee::Pseudonymization,
+            Masker::Hmac | Masker::Permutation(_) | Masker::Unique(_) => {
+                Guarantee::Pseudonymization
+            }
             Masker::Laplace(m) => Guarantee::Ldp {
                 epsilon: m.epsilon(),
             },
@@ -202,7 +226,7 @@ impl Masker {
     /// with consistent noise.
     pub fn uses_secret(&self) -> bool {
         match self {
-            Masker::Hmac => true,
+            Masker::Hmac | Masker::Permutation(_) | Masker::Unique(_) => true,
             Masker::Laplace(m) => m.is_consistent(),
             _ => false,
         }
@@ -220,11 +244,23 @@ impl Masker {
         }
     }
 
+    /// Forgets the permutations that an earlier secret keyed: the next
+    /// value keys them with the secret it comes with.
+    pub fn reset_keys(&mut self) {
+        match self {
+            Masker::Permutation(permutation) => permutation.reset_key(),
+            Masker::Unique(unique) => unique.reset_keys(),
+            _ => {}
+        }
+    }
+
     /// Names the rule whose values the masker counts in `MaskStats`.
     pub fn set_rule(&mut self, rule: usize) {
         match self {
             Masker::Laplace(m) => m.set_rule(rule),
             Masker::RandomizedResponse(rr) => rr.set_rule(rule),
+            Masker::Permutation(permutation) => permutation.set_rule(rule),
+            Masker::Unique(unique) => unique.set_rule(rule),
             Masker::Synthetic(_) | Masker::Nullify | Masker::Hmac => {}
         }
     }
@@ -239,6 +275,18 @@ impl Masker {
             }
             Masker::Laplace(m) => m.describe(),
             Masker::RandomizedResponse(rr) => rr.describe(),
+            Masker::Permutation(permutation) => {
+                let (lo, hi) = permutation.range();
+                format!(
+                    "pseudonymized by a keyed permutation of the integers of [{lo}, {hi}] \
+                     (deterministic, not differentially private)"
+                )
+            }
+            Masker::Unique(unique) => format!(
+                "replaced by {}, one per distinct value, keyed by the secret (deterministic, \
+                 not differentially private)",
+                unique.kind().noun()
+            ),
         }
     }
 }
@@ -300,17 +348,24 @@ pub fn generate_cpf(rng: &mut impl Rng) -> String {
         if digits.iter().all(|&digit| digit == digits[0]) {
             continue;
         }
-        for len in [9, 10] {
-            // Weights 10..2 for the first check digit, 11..2 for the second.
-            let sum: u32 = digits
-                .iter()
-                .zip((2..=len + 1).rev())
-                .map(|(digit, weight)| digit * weight)
-                .sum();
-            digits.push(check_digit(sum));
-        }
+        digits.extend(cpf_check_digits(&digits));
         return to_text(&digits);
     }
+}
+
+/// The two check digits (mod 11) of a CPF whose nine base digits are `base`.
+pub(crate) fn cpf_check_digits(base: &[u32]) -> [u32; 2] {
+    let mut digits = base.to_vec();
+    for len in [9, 10] {
+        // Weights 10..2 for the first check digit, 11..2 for the second.
+        let sum: u32 = digits
+            .iter()
+            .zip((2..=len + 1).rev())
+            .map(|(digit, weight)| digit * weight)
+            .sum();
+        digits.push(check_digit(sum));
+    }
+    [digits[9], digits[10]]
 }
 
 /// A random valid CNPJ: twelve digits and two check digits (mod 11).
@@ -320,18 +375,25 @@ pub fn generate_cnpj(rng: &mut impl Rng) -> String {
         if digits.iter().all(|&digit| digit == digits[0]) {
             continue;
         }
-        for _ in 0..2 {
-            // Weights 2..9, repeated, from the rightmost digit.
-            let sum: u32 = digits
-                .iter()
-                .rev()
-                .zip((2..=9).cycle())
-                .map(|(digit, weight)| digit * weight)
-                .sum();
-            digits.push(check_digit(sum));
-        }
+        digits.extend(cnpj_check_digits(&digits));
         return to_text(&digits);
     }
+}
+
+/// The two check digits (mod 11) of a CNPJ whose twelve base digits are `base`.
+pub(crate) fn cnpj_check_digits(base: &[u32]) -> [u32; 2] {
+    let mut digits = base.to_vec();
+    for _ in 0..2 {
+        // Weights 2..9, repeated, from the rightmost digit.
+        let sum: u32 = digits
+            .iter()
+            .rev()
+            .zip((2..=9).cycle())
+            .map(|(digit, weight)| digit * weight)
+            .sum();
+        digits.push(check_digit(sum));
+    }
+    [digits[12], digits[13]]
 }
 
 fn check_digit(sum: u32) -> u32 {

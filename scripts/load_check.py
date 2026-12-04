@@ -8,7 +8,8 @@ mysqldump or sqlite3 with their defaults. GhostDump masks the dump with a
 rule of every kind on these tables: `hmac` on the keys, synthetic names,
 e-mail addresses and card numbers, a constant password, randomized response
 on the status and `dp_laplace` on the salary and the amount, with or without
-`clamp_output`. The real client then loads the masked dump into an empty
+`clamp_output`; then with rules that fit the columns: `permutation` on
+integer keys, `faker_email` with `unique = true`, and `clamp_output`. The real client then loads the masked dump into an empty
 database; the errors it reports are counted by kind, and the rows of each
 table and of the join of `orders` with `users` are compared with the
 original's.
@@ -54,9 +55,9 @@ GENERATORS = (
 
 RULES = """[tables.users]
 columns = [
-    {{ name = "id", strategy = "hmac" }},
+    {{ name = "id", {key} }},
     {{ name = "name", strategy = "faker_name" }},
-    {{ name = "email", strategy = "faker_email" }},
+    {{ name = "email", {email} }},
     {{ name = "password", strategy = "fixed", value = "$2a$12$FixedHash12345" }},
     {{ name = "status", strategy = "randomized_response", epsilon = 1.0, categories = ["ACTIVE", "PENDING", "INACTIVE"] }},
     {{ name = "salary", strategy = "dp_laplace", epsilon = 1.0, bounds = [0.0, 20000.0], scale = 2, clamp_output = {clamp} }},
@@ -65,8 +66,8 @@ columns = [
 
 [tables.orders]
 columns = [
-    {{ name = "id", strategy = "hmac" }},
-    {{ name = "user_id", strategy = "hmac" }},
+    {{ name = "id", {key} }},
+    {{ name = "user_id", {key} }},
     {{ name = "amount", strategy = "dp_laplace", epsilon = 1.0, bounds = [0.0, 5000.0], scale = 2, clamp_output = {clamp} }},
 ]
 """
@@ -279,9 +280,17 @@ def main():
                 engine.create(schema(key_type) + data(text_keys))
                 original = engine.dump()
                 before = counts(engine)
-                for clamp in ("false", "true"):
+                # The rules as first written, then with rules that fit each
+                # column: a permutation for integer keys, e-mail addresses
+                # that do not repeat, and noise clamped to its bounds.
+                fitted_key = 'strategy = "hmac"' if text_keys else 'strategy = "permutation"'
+                for arm, clamp, key, email in (
+                    ("as written", "false", 'strategy = "hmac"', 'strategy = "faker_email"'),
+                    ("as written", "true", 'strategy = "hmac"', 'strategy = "faker_email"'),
+                    ("fitted", "true", fitted_key, 'strategy = "faker_email", unique = true'),
+                ):
                     rules = Path(work) / "rules.toml"
-                    rules.write_text(RULES.format(clamp=clamp))
+                    rules.write_text(RULES.format(clamp=clamp, key=key, email=email))
                     masked = run(
                         [args.binary, "--dialect", engine.name, "-c", str(rules), "--seed", "1"],
                         stdin=original,
@@ -294,6 +303,7 @@ def main():
                     row = {
                         "engine": engine.name,
                         "keys": "integer" if not text_keys else "text",
+                        "rules": arm,
                         "clamp_output": clamp,
                         **{f"{k}_before": v for k, v in before.items()},
                         **{f"{k}_after": v for k, v in after.items()},
@@ -302,7 +312,7 @@ def main():
                     rows.append(row)
                     shown = ", ".join(f"{k} {v}" for k, v in kinds.items() if v)
                     print(
-                        f"{engine.name:8} keys {row['keys']:7} clamp {clamp:5}  "
+                        f"{engine.name:8} keys {row['keys']:7} {arm:10} clamp {clamp:5}  "
                         f"users {after['users']}/{before['users']}  orders {after['orders']}/{before['orders']}  "
                         f"joined {after['joined']}/{before['joined']}  emails {after['distinct_emails']}  "
                         f"errors: {shown or 'none'}"

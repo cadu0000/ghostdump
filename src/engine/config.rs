@@ -259,11 +259,17 @@ impl CompiledColumn {
 impl CompiledConfig {
     /// The table key and column name of the rule with `id`.
     pub fn rule(&self, id: usize) -> Option<(&str, &str)> {
+        self.column(id)
+            .map(|(table, column)| (table, column.name.as_str()))
+    }
+
+    /// The table of the rule numbered `id`, and the rule.
+    pub fn column(&self, id: usize) -> Option<(&str, &CompiledColumn)> {
         self.tables.iter().find_map(|(table, columns)| {
             columns
                 .iter()
                 .find(|column| column.id == id)
-                .map(|column| (table.as_str(), column.name.as_str()))
+                .map(|column| (table.as_str(), column))
         })
     }
 

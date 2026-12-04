@@ -42,13 +42,13 @@ Raw results: [real dumps](../bench-results/2026-12-other-tools-real.csv), [edge 
 
 | Tool | pg_dump dumps | mysqldump dumps | Edge cases: leaks / masked / refused | 3,000,000 rows, pg_dump | 3,000,000 rows, mysqldump |
 | --- | --- | --- | --- | --- | --- |
-| GhostDump | 12 masked | 14 masked | 0 / 21 / 13 | 1.86 s [1.82, 1.91], 4.7 MiB | 3.29 s [2.99, 3.53], 4.6 MiB |
+| GhostDump | 12 masked | 14 masked | 0 / 19 / 15 | 1.86 s [1.82, 1.91], 4.7 MiB | 3.29 s [2.99, 3.53], 4.6 MiB |
 | myanon 0.8.8 | | 14 masked | 8 / 23 / 3 | | 1.86 s [1.72, 1.90], 3.2 MiB |
 | nxs-data-anonymizer 1.15.0 | 3 masked, 9 in clear | 10 masked, 4 in clear | 6 / 28 / 0 | 181.4 s [179.3, 182.0], 17.9 MiB | 226.9 s [224.6, 232.6], 18.0 MiB |
 | anonymize-mysqldump 0.9.3 | | 12 masked, 2 in clear | 6 / 28 / 0 | | 4.11 s [3.76, 4.16], 180.6 MiB |
 | gopg-anonymiser 0.2.2 | 2 masked, 9 in clear, 1 stopped | | | 2.03 s [1.97, 2.22], 10.8 MiB | |
 
-Times are medians of 5 runs, with the fastest and the slowest in brackets; memory is the largest peak of the 5.
+Times are medians of 5 runs, with the fastest and the slowest in brackets; memory is the largest peak of the 5. GhostDump's edge cases come from the build of stage 2.12, which refuses the two cases that start with MySQL's `DO` ([client framing](client-framing.md#code-run-at-load-time)); with the build of stage 2.11 they were 0 / 21 / 13. The other tools masked those two cases.
 
 * **Every tool masks the default output of its dump tool.** The dumps in clear are those written with options that change how rows are written, and each tool copied them with exit status 0. Every output loaded with no more client errors than the dump it came from.
 * **nxs-data-anonymizer and gopg-anonymiser read only `COPY` blocks in PostgreSQL dumps**, so every value of pg_dump's `--inserts`, `--column-inserts`, `--rows-per-insert` and `--on-conflict-do-nothing` output passed in clear.

@@ -1,0 +1,46 @@
+config,run,seconds,max_rss_kib
+no rules,1,0.31,4876
+hmac on the key,1,0.63,4900
+permutation on the key,1,0.7,4816
+faker_email,1,0.46,4908
+"faker_email, unique",1,0.62,4936
+cpf,1,0.6,4900
+"cpf, unique",1,0.84,4848
+faker_ip,1,0.5,4832
+"faker_ip, unique",1,0.74,4856
+no rules,2,0.31,4832
+hmac on the key,2,0.54,4900
+permutation on the key,2,0.76,4852
+faker_email,2,0.46,4892
+"faker_email, unique",2,0.68,4904
+cpf,2,0.58,4884
+"cpf, unique",2,0.91,4892
+faker_ip,2,0.5,4936
+"faker_ip, unique",2,0.76,4844
+no rules,3,0.31,4888
+hmac on the key,3,0.55,4884
+permutation on the key,3,0.7,4756
+faker_email,3,0.49,4936
+"faker_email, unique",3,0.73,4892
+cpf,3,0.56,4888
+"cpf, unique",3,0.9,4952
+faker_ip,3,0.48,4884
+"faker_ip, unique",3,0.81,4824
+no rules,4,0.31,4896
+hmac on the key,4,0.56,4880
+permutation on the key,4,0.74,4880
+faker_email,4,0.47,4900
+"faker_email, unique",4,0.61,4840
+cpf,4,0.55,4920
+"cpf, unique",4,0.86,4920
+faker_ip,4,0.48,4888
+"faker_ip, unique",4,0.76,4868
+no rules,5,0.31,4924
+hmac on the key,5,0.55,4956
+permutation on the key,5,0.72,4936
+faker_email,5,0.51,4892
+"faker_email, unique",5,0.65,4884
+cpf,5,0.55,4892
+"cpf, unique",5,0.89,4836
+faker_ip,5,0.5,4892
+"faker_ip, unique",5,0.76,4876

@@ -21,6 +21,8 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - At startup, each `dp_laplace` and `randomized_response` column prints what its rule leaves of a value (the standard deviation of the noise, or the probability of keeping the category and the estimator of the shares), and a warning names the columns whose single values are mostly noise.
 - `ghostdump estimate`: reads a masked dump with its rules, in one pass and constant memory, and writes as CSV the shares of each `randomized_response` column corrected for the noise, and the mean, variance, quantiles and deconvolved distribution of each `dp_laplace` column, with standard errors where they are known.
 - `ghostdump persons`: a second pass that counts the rows of each person, from the column that names the person in each table, and prints the most rows per person (the k of the composition) and the most ε one person spends.
+- `permutation`, for integer keys: a keyed permutation (FF1 with AES-256) of the integers of `range`, `[0, 2147483647]` by default. Distinct keys stay distinct and in range, and equal keys stay equal in every table and run, so joins hold. It needs the secret, and a range of at least a million integers.
+- `unique = true` on `faker_email`, `cpf`, `cnpj`, `faker_phone_br`, `faker_ip`, `fake_credit_card` and `random_uuid`: one value of the generator's format per distinct value, keyed by the secret, so a `UNIQUE` column loads and a foreign key on it still joins. CPFs, CNPJs, phone and card numbers keep the layout of the input and valid check digits. It needs the secret. The values a pseudonym could not map one to one are counted per rule in a warning.
 - [Limitations](docs/limitations.md), each with its evidence.
 - Rustdoc on every public item of the library.
 
@@ -32,6 +34,8 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - The help is in English, like the rest of the interface, and says what each `--dialect` value means.
 - Rust 1.88 or later is required (`rust-version`).
 - A key that the rules file does not know is an error (exit status 78): in a rule, in a table, or at the top. Unknown keys used to be ignored.
+- With rules, a statement that runs code when the dump is loaded stops the run (exit status 65): `DO`, `CALL`, `PREPARE` and `EXECUTE`, which pg_dump, mysqldump and sqlite3 never write. A `DO` block that inserted a value into a table with rules used to pass in clear. `EXPLAIN ANALYZE`, which runs the statement it explains, is checked as that statement.
+- The message for a missing secret names every rule that needs one.
 - `hmac` derives its key from the secret once per run instead of once per value, and writes its hex digits from a table. The output is the same; a value costs 168 ns instead of 437 in the microbenchmark.
 
 ### Fixed

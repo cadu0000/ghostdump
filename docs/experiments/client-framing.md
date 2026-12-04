@@ -32,6 +32,9 @@ PGHOST=/path/to/socket python3 scripts/client_framing.py
 | --- | --- | --- | --- |
 | Before stage 1.3 (end of stage 1.2, `42c1e7d`) | 22 | 44 | 7 |
 | Stage 1.3 | 0 | 47 | 26 |
+| Stage 2.12 | 0 | 45 | 28 |
+
+Stage 2.12 refuses, with rules, the statements that run code when the dump is loaded (`DO`, `CALL`, `PREPARE`, `EXECUTE`; see [Code run at load time](#code-run-at-load-time)). Two MySQL cases use `DO 1--1` to test `--` without a space, and stop at the `DO` now, before any value is written; the other 71 give the same result as in stage 1.3.
 
 The 22 leaks, and what changed:
 
@@ -43,7 +46,7 @@ The 22 leaks, and what changed:
 
 The other changes: three `\echo` cases that were masked are now refused, as client commands, and `1--1`, which was refused, is now masked. The two save-and-restore cases written as mysqldump writes them stay masked.
 
-The 26 refusals are 13 client commands (six `\echo` and one `\set` in psql, `.print` in sqlite3, `\g`, `\G`, `\c`, `\d` and `\!` in mysql), the 9 settings above, and four cases refused before as well: `\g` after the rows of an `INSERT` in psql and in mysql (values after the rows), `INSERT ... SET`, and `.print` inside a statement, whose table name cannot be read (sqlite3 itself stores nothing).
+The 26 refusals of stage 1.3 are 13 client commands (six `\echo` and one `\set` in psql, `.print` in sqlite3, `\g`, `\G`, `\c`, `\d` and `\!` in mysql), the 9 settings above, and four cases refused before as well: `\g` after the rows of an `INSERT` in psql and in mysql (values after the rows), `INSERT ... SET`, and `.print` inside a statement, whose table name cannot be read (sqlite3 itself stores nothing).
 
 ## Held-out cases
 
@@ -78,11 +81,13 @@ python3 scripts/client_framing.py --myanon path/to/myanon
 
 | Tool | Leaks | Masked | Refused |
 | --- | --- | --- | --- |
-| GhostDump | 0 | 21 | 13 |
+| GhostDump | 0 | 19 | 15 |
 | myanon | 8 | 23 | 3 |
 
+GhostDump's row comes from the build of stage 2.12 (`python3 scripts/compare_tools.py framing --out ghostdump-framing.csv`, raw results in [2026-12-ghostdump-framing.csv](../bench-results/2026-12-ghostdump-framing.csv)); with the build of stage 2.11 it was 0, 21 and 13, the two `DO 1--1` cases being masked. myanon's row is that of stage 2.11.
+
 * **myanon leaks in 8 cases**: a value after `1--1` in the same row; an `INSERT` inside a version comment (`/*!40000 ... */`); an `INSERT` after a MariaDB comment (`/*M! ... */`) holding a quote; values with introducers (`_utf8mb4'...'`, `N'...'`, `_binary '...'`); names in double quotes under `ANSI_QUOTES`; a comment holding `;` between the table and `VALUES`; `INSERT ... SET`; and a double-quoted string with escaped quotes, which it writes in clear before it stops with a parse error (exit status 1). Its output escapes those quotes, so only loading the output finds that leak: judged by the search alone, the case counted as refused.
-* **GhostDump refuses 13, and myanon masks 10 of them**: the client commands and changed settings that GhostDump refuses rather than follow (`\g`, `\G`, `\c`, `\!` after a statement, `character_set_client` and `sql_mode` changed through a name, a number, a variable or an expression). Refusing costs runs that myanon completes. myanon refuses 3: `\g` and `\G` ending an `INSERT`, and `\d`; GhostDump refuses the first and the third, and masks the second.
+* **GhostDump refuses 15, and myanon masks 12 of them**: the client commands and changed settings that GhostDump refuses rather than follow (`\g`, `\G`, `\c`, `\!` after a statement, `character_set_client` and `sql_mode` changed through a name, a number, a variable or an expression), and the two `DO` statements. Refusing costs runs that myanon completes. myanon refuses 3: `\g` and `\G` ending an `INSERT`, and `\d`; GhostDump refuses the first and the third, and masks the second.
 * These are hand-written cases. On the real dumps written by mysqldump, the two tools give the same output ([benchmarks](../benchmarks.md#against-myanon)), and with a rule on a `blob` column, myanon masked the `_binary '...'` value mysqldump wrote for it.
 
 ## The dialect guessed wrong
@@ -103,8 +108,16 @@ python3 scripts/client_framing.py --assume postgres
 * **On a real dump the guess leaked too.** The output of `mysqldump --compact --no-create-info --complete-insert --skip-quote-names` has no marker; read as PostgreSQL, its `\'` did not end a string where mysql ends it, and the names after it were written in clear, with exit status 0. With rules, GhostDump now refuses a dump without markers and asks for `--dialect` (`cli::an_undetected_dialect_is_refused_with_rules`); without rules it still warns and assumes PostgreSQL, and so do `check`, `init`, `estimate` and `persons`, which write no value of a row.
 * **The 30 real dumps of the corpus are detected but one.** With detection, 29 give their recorded output byte for byte; `sq-data-only`, sqlite3's `.dump --data-only`, has no marker and is refused, as it is with `--dialect sqlite`, because its rows name no columns.
 
+## Code run at load time
+
+`DO` runs a PostgreSQL code block, or evaluates a MySQL expression, which may call a function; `CALL` runs a procedure; `PREPARE` and `EXECUTE` run a statement held as text, and in MySQL that text can be a string or a variable, where no table name shows. Code of any of them can write to a table with rules a value that no data statement holds: a PostgreSQL `DO` block that inserted a name into `users` passed in clear, and when the table also had rows in the dump, without even the warning that its rule matched nothing. Since stage 2.12, with rules, a statement that starts with one of these four words stops the run (`engine::tests::test_statements_that_run_code_are_refused_with_rules`), and `EXPLAIN ANALYZE`, which runs the statement it explains, is checked as that statement.
+
+* **On the dumps of the tools this costs nothing.** pg_dump and pg_dumpall 16.15 send `PREPARE` and `EXECUTE` to the server to read the catalog (`ExecuteSqlStatement` and `ExecuteSqlQuery` in `src/bin/pg_dump/pg_dump.c`), but write none of the four words at the start of a statement in a dump; neither do mysqldump 8.0.46 (`client/mysqldump.cc`) and the `.dump` of sqlite3 3.45.1 (`src/shell.c.in`). The 30 real dumps give the same output.
+* **On scripts written by hand it costs a run.** A migration or seed script with a `DO` block, or a `CALL`, stops with rules even when its code touches no table with rules: GhostDump cannot tell what the code writes. Two of the 73 cases moved from masked to refused, by a `DO` that writes nothing.
+* **What stays open.** Code that runs later is copied: the body of a function, procedure, trigger, rule or event, which is how the dump tools write code ([triggers](triggers.md)); a function called inside another statement, such as `SELECT add_user('Ana')`, which GhostDump cannot tell from the `SELECT pg_catalog.setval(...)` calls pg_dump writes without reading the functions' bodies; and a value set in a variable by code. A literal of a column with a rule in such code is copied in clear, as in 6 of the 30 real dumps.
+
 ## Limits
 
 * The cases are written by hand. pg_dump, mysqldump and sqlite3 write none of the 73 forms but the version comments, introducers, comments and the save and restore of settings, so the [real dumps](../roadmap.md) are unchanged by the fixes: 30 of them give the same output before and after. The held-out cases are written by hand too, by the same authors, after the fixes: they test the reading on forms the fixes were not made for, not the dumps people have.
-* Data, and settings, that reach the database through code are still not seen: a function or procedure body, a `DO` block, a prepared statement, a variable assigned by code. GhostDump follows only the `SET` statements and, in PostgreSQL, the `set_config` calls it reads.
+* Data, and settings, that reach the database through code that runs later or inside another statement are still not seen: a function, procedure or trigger body, a function called by a `SELECT`, a variable assigned by code. GhostDump follows only the `SET` statements and, in PostgreSQL, the `set_config` calls it reads. Since stage 2.12, code that runs when the dump is loaded (`DO`, `CALL`, `PREPARE`, `EXECUTE`) stops a run with rules.
 * Statement ends, comments, client commands and settings follow psql 16, mysql 8.0 and sqlite3 3.45. Other clients, such as MariaDB's, were not checked.

@@ -367,6 +367,32 @@ Raw runs in [bench-results/2026-12-rr-cost.csv](bench-results/2026-12-rr-cost.cs
 * **The cost follows the candidates**: about 0.155 µs per candidate over the cost of `fixed` (least squares over the 24 cells). At ε ≤ 1 a value takes at most 2.65 candidates and 0.56 µs; at ε = 10 it takes nearly k, and 64 categories cost 10 µs per value, 60 times a constant.
 * **The time of a value depends on whether it is a declared category.** That is outside the [threat model](guarantees.md), which leaves out the time a run takes. A sampler that draws the true category with probability p, and otherwise one of the other k − 1, needs no rejection over the categories; it is not implemented.
 
+### Keyed pseudonyms
+
+The cost of `permutation` against `hmac` on an integer key, and of the generators with `unique = true` against the same generators drawing at random ([decision 0004](decisions/0004-pseudonyms-that-fit-their-column.md)): a table of 1,000,000 rows with an integer key, an e-mail address, a CPF and an IPv4 address, masked with one rule at a time, one masking thread, 5 runs of each after one warm-up, in alternation (build of stage 2.12):
+
+```bash
+cargo build --release
+python3 scripts/pseudonym_cost.py --out pseudonym-cost.csv
+```
+
+Raw runs in [bench-results/2026-12-pseudonym-cost.csv](bench-results/2026-12-pseudonym-cost.csv). Median seconds, with the fastest and the slowest run in brackets, and the cost of a value: the median less that of the copy without rules, per value, which includes rewriting the field:
+
+| Rule | Seconds | ns per value |
+| --- | --- | --- |
+| no rules | 0.31 [0.31, 0.31] |  |
+| hmac on the key | 0.55 [0.54, 0.63] | 240 |
+| permutation on the key | 0.72 [0.70, 0.76] | 410 |
+| faker_email | 0.47 [0.46, 0.51] | 160 |
+| faker_email, unique | 0.65 [0.61, 0.73] | 340 |
+| cpf | 0.56 [0.55, 0.60] | 250 |
+| cpf, unique | 0.89 [0.84, 0.91] | 580 |
+| faker_ip | 0.50 [0.48, 0.50] | 190 |
+| faker_ip, unique | 0.76 [0.74, 0.81] | 450 |
+
+* **`permutation` costs 1.7 times `hmac`**: ten rounds of AES-256 against two compressions of SHA-256 for a short value. Measured on one value by Criterion (`cargo bench --bench microbench -- --warm-up-time 2 --measurement-time 8 "masker|ff1"`), the masker of `permutation` takes 313 ns and that of `hmac` 145 ns, and FF1 in radix 2 with 31 bits takes 8.6 µs in the `fpe` crate 0.6.1, which the tests check GhostDump's FF1 against: 27 times the whole masker.
+* **`unique = true` costs 2.1 to 2.4 times the generator drawing at random**, and `cpf` the most per value, 580 ns: its base is ranked among those whose digits are not all equal, and its check digits are computed again.
+
 ### Masking in a pipe
 
 What masking adds to the dump itself: pg_dump and mysqldump write the databases of the [real dumps](#real-dumps) (3,000,000 rows) to standard output, alone or through GhostDump with every rule (`full`), with one and with three masking threads, writing to `/dev/null`; wall time of the whole pipe, 5 runs each after one warm-up, in alternation (build `e85e09f`):
