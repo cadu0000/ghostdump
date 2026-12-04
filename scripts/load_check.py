@@ -20,7 +20,10 @@ variables), mysql and mysqldump (from their option files) and sqlite3:
     PGHOST=/var/run/postgresql python3 scripts/load_check.py --out load.csv
 
 It ends with how many distinct values each value generator writes for 10,000
-distinct inputs.
+distinct inputs, or for each number given to `--generator-rows`; with
+`--generators-only` it does only that, without the databases:
+
+    python3 scripts/load_check.py --generators-only --generator-rows 10000,100000,1000000
 """
 
 import argparse
@@ -38,6 +41,16 @@ DB = "ghostdump_load_check"
 USERS, ORDERS = 2000, 6000
 SECRET = "load-check-secret-0123456789abcdef"
 STATUSES = ["ACTIVE", "PENDING", "INACTIVE"]
+GENERATORS = (
+    "faker_name",
+    "faker_email",
+    "faker_phone_br",
+    "faker_ip",
+    "cpf",
+    "cnpj",
+    "fake_credit_card",
+    "random_uuid",
+)
 
 RULES = """[tables.users]
 columns = [
@@ -214,31 +227,49 @@ def classify(engine, stderr):
     return kinds, [line for line in lines if not any(re.search(p, line) for p in ERRORS[engine].values())]
 
 
-def generators(binary, work):
-    """Prints how many distinct values each generator writes for 10,000
-    distinct inputs: a generator that repeats breaks a UNIQUE column."""
-    dump = (
-        "SET standard_conforming_strings = on;\nCREATE TABLE t (id int, v text);\n"
-        "INSERT INTO t (id, v) VALUES "
-        + ",".join(f"({i}, 'value{i}')" for i in range(1, 10001))
-        + ";\n"
-    ).encode()
+def generators(binary, work, sizes):
+    """Prints how many distinct values each generator writes for n distinct
+    inputs, for each n of `sizes`: a generator that repeats breaks a UNIQUE
+    column."""
     rules = Path(work) / "generator.toml"
-    for strategy in ("faker_name", "faker_email", "fake_credit_card", "random_uuid"):
-        rules.write_text(f'[tables.t]\ncolumns = [{{ name = "v", strategy = "{strategy}" }}]\n')
-        out = run([binary, "--dialect", "postgres", "-c", str(rules), "--seed", "1"], stdin=dump)
-        values = re.findall(r"\(\d+, '((?:[^']|'')*)'\)", out.stdout.decode())
-        print(
-            f"{strategy:17} distinct outputs: {len(set(values))} of {len(values)}, "
-            f"{len(set(values[:2000]))} of the first 2,000"
-        )
+    for n in sizes:
+        dump = (
+            "SET standard_conforming_strings = on;\nCREATE TABLE t (id int, v text);\n"
+            "INSERT INTO t (id, v) VALUES "
+            + ",".join(f"({i}, 'value{i}')" for i in range(1, n + 1))
+            + ";\n"
+        ).encode()
+        for strategy in GENERATORS:
+            rules.write_text(f'[tables.t]\ncolumns = [{{ name = "v", strategy = "{strategy}" }}]\n')
+            out = run([binary, "--dialect", "postgres", "-c", str(rules), "--seed", "1"], stdin=dump)
+            values = re.findall(r"\(\d+, '((?:[^']|'')*)'\)", out.stdout.decode())
+            if out.returncode or len(values) != n:
+                sys.exit(f"{strategy}: GhostDump failed: {out.stderr.decode()[-300:]}")
+            print(
+                f"{strategy:17} distinct outputs: {len(set(values))} of {len(values)}, "
+                f"{len(set(values[:2000]))} of the first 2,000"
+            )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--binary", default=str(PROJECT_ROOT / "target" / "release" / "ghostdump"))
     parser.add_argument("--out", help="write the results as CSV")
+    parser.add_argument(
+        "--generator-rows",
+        default="10000",
+        help="numbers of distinct inputs to count the repeats of the generators on, separated by commas",
+    )
+    parser.add_argument(
+        "--generators-only", action="store_true", help="count the repeats of the generators, without the databases"
+    )
     args = parser.parse_args()
+    sizes = [int(n) for n in args.generator_rows.split(",")]
+
+    if args.generators_only:
+        with tempfile.TemporaryDirectory() as work:
+            generators(args.binary, work, sizes)
+        return
 
     rows = []
     with tempfile.TemporaryDirectory() as work:
@@ -279,7 +310,7 @@ def main():
                     for line in other[:3]:
                         print(f"{'':10}other: {line[:160]}")
             engine.drop()
-        generators(args.binary, work)
+        generators(args.binary, work, sizes)
 
     if args.out:
         with open(args.out, "w", newline="") as f:
