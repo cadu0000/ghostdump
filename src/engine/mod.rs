@@ -8,7 +8,9 @@ pub mod estimate;
 pub mod laplace;
 pub mod mask;
 pub mod observe;
+pub(crate) mod permutation;
 pub mod persons;
+pub mod pseudonym;
 mod settings;
 pub(crate) mod sink;
 pub(crate) mod strategy;
@@ -24,7 +26,7 @@ use std::thread;
 
 use crate::engine::columns::{ColumnOrders, Columns};
 use crate::engine::config::{CompiledColumn, CompiledConfig};
-use crate::engine::mask::{HmacKey, MaskStats};
+use crate::engine::mask::{HmacKey, MaskStats, Masker};
 use crate::engine::settings::{SavedSettings, check_settings};
 use crate::engine::sink::{MaskingPlan, ParallelSink, RowContext, SequentialSink, Sink};
 use crate::parser::state::{InsertFormat, SqlDialect};
@@ -134,10 +136,12 @@ pub struct AnonymizerEngine {
 }
 
 impl AnonymizerEngine {
-    /// An engine for `config`; `secret` keys `hmac` and consistent noise.
-    pub fn new(config: CompiledConfig, secret: String) -> Self {
-        for (table, columns) in &config.tables {
+    /// An engine for `config`; `secret` keys `hmac`, consistent noise,
+    /// `permutation` and the generators with `unique = true`.
+    pub fn new(mut config: CompiledConfig, secret: String) -> Self {
+        for (table, columns) in &mut config.tables {
             for column in columns {
+                column.masker.reset_keys();
                 debug!(
                     "rule `{table}.{}`: {}",
                     column.name,
@@ -434,6 +438,22 @@ impl AnonymizerEngine {
                      its randomized_response rule; they were replaced by a uniformly random \
                      category",
                     counts.outside_categories
+                );
+            }
+            if counts.unmapped > 0 {
+                let expected = match self.config.column(rule).map(|(_, rule)| &rule.masker) {
+                    Some(Masker::Permutation(permutation)) => {
+                        let (lo, hi) = permutation.range();
+                        format!("integers of [{lo}, {hi}]")
+                    }
+                    Some(Masker::Unique(unique)) => unique.kind().noun().to_string(),
+                    _ => "values its rule maps one to one".to_string(),
+                };
+                warn!(
+                    "column `{table}.{column}`: {} value(s) were not {expected}; they got a \
+                     value from a keyed hash, which another value may share, so a UNIQUE \
+                     column or a key may not load",
+                    counts.unmapped
                 );
             }
         }

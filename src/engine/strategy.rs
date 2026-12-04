@@ -6,9 +6,14 @@ use serde::Deserialize;
 use crate::engine::categorical::RandomizedResponse;
 use crate::engine::laplace::{LaplaceMechanism, max_f64_scale};
 use crate::engine::mask::{Masker, Synthetic};
+use crate::engine::pseudonym::{IntegerPermutation, UniqueKind, UniqueValue};
 
 /// Most decimal places `dp_laplace` accepts in `scale`.
 const MAX_SCALE: u32 = 12;
+
+/// The range of `permutation` when the rule gives none: the integers from
+/// 0 that a signed 32-bit column (`integer`, `int`) holds.
+pub const DEFAULT_PERMUTATION_RANGE: [i64; 2] = [0, 2_147_483_647];
 
 /// A strategy and its parameters. A key the strategy does not take is an
 /// error, not ignored: a misspelt `null_policy` or `consistent` would
@@ -18,6 +23,11 @@ const MAX_SCALE: u32 = 12;
 #[serde(tag = "strategy", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StrategyConfig {
     Hmac {},
+    /// A keyed permutation of the integers of `range`, for integer keys.
+    Permutation {
+        /// `[lo, hi]`, at least a million integers.
+        range: Option<[i64; 2]>,
+    },
     DpLaplace {
         epsilon: f64,
         /// `[lo, hi]`: values are clamped to it before noise is added.
@@ -38,13 +48,36 @@ pub enum StrategyConfig {
         consistent: bool,
     },
     FakerName {},
-    FakerEmail {},
-    FakeCreditCard {},
-    FakerPhoneBr {},
-    FakerIp {},
-    RandomUuid {},
-    Cpf {},
-    Cnpj {},
+    // `unique`: one value per distinct input, keyed by the secret, so that a
+    // UNIQUE column loads and references to the column still join.
+    FakerEmail {
+        #[serde(default)]
+        unique: bool,
+    },
+    FakeCreditCard {
+        #[serde(default)]
+        unique: bool,
+    },
+    FakerPhoneBr {
+        #[serde(default)]
+        unique: bool,
+    },
+    FakerIp {
+        #[serde(default)]
+        unique: bool,
+    },
+    RandomUuid {
+        #[serde(default)]
+        unique: bool,
+    },
+    Cpf {
+        #[serde(default)]
+        unique: bool,
+    },
+    Cnpj {
+        #[serde(default)]
+        unique: bool,
+    },
     Nullify {},
     Fixed {
         value: String,
@@ -76,17 +109,40 @@ impl StrategyConfig {
     /// Validates the parameters and builds the masker.
     pub fn compile(&self) -> Result<Masker, String> {
         let synthetic = |kind| Ok(Masker::Synthetic(kind));
+        let generator = |unique: bool, kind, unique_kind| {
+            if unique {
+                Ok(Masker::Unique(UniqueValue::new(unique_kind)))
+            } else {
+                synthetic(kind)
+            }
+        };
         match self {
             StrategyConfig::Hmac {} => Ok(Masker::Hmac),
+            StrategyConfig::Permutation { range } => {
+                let [lo, hi] = range.unwrap_or(DEFAULT_PERMUTATION_RANGE);
+                Ok(Masker::Permutation(IntegerPermutation::new(lo, hi)?))
+            }
             StrategyConfig::Nullify {} => Ok(Masker::Nullify),
             StrategyConfig::FakerName {} => synthetic(Synthetic::FakerName),
-            StrategyConfig::FakerEmail {} => synthetic(Synthetic::FakerEmail),
-            StrategyConfig::FakerIp {} => synthetic(Synthetic::Ipv4),
-            StrategyConfig::RandomUuid {} => synthetic(Synthetic::Uuid),
-            StrategyConfig::FakeCreditCard {} => synthetic(Synthetic::CreditCard),
-            StrategyConfig::FakerPhoneBr {} => synthetic(Synthetic::PhoneBr),
-            StrategyConfig::Cpf {} => synthetic(Synthetic::Cpf),
-            StrategyConfig::Cnpj {} => synthetic(Synthetic::Cnpj),
+            StrategyConfig::FakerEmail { unique } => {
+                generator(*unique, Synthetic::FakerEmail, UniqueKind::Email)
+            }
+            StrategyConfig::FakerIp { unique } => {
+                generator(*unique, Synthetic::Ipv4, UniqueKind::Ipv4)
+            }
+            StrategyConfig::RandomUuid { unique } => {
+                generator(*unique, Synthetic::Uuid, UniqueKind::Uuid)
+            }
+            StrategyConfig::FakeCreditCard { unique } => {
+                generator(*unique, Synthetic::CreditCard, UniqueKind::CreditCard)
+            }
+            StrategyConfig::FakerPhoneBr { unique } => {
+                generator(*unique, Synthetic::PhoneBr, UniqueKind::PhoneBr)
+            }
+            StrategyConfig::Cpf { unique } => generator(*unique, Synthetic::Cpf, UniqueKind::Cpf),
+            StrategyConfig::Cnpj { unique } => {
+                generator(*unique, Synthetic::Cnpj, UniqueKind::Cnpj)
+            }
             StrategyConfig::Fixed { value } => synthetic(Synthetic::Fixed(value.clone())),
             StrategyConfig::RandomChoice { options } => {
                 if options.is_empty() {
