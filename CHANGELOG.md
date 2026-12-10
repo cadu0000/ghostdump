@@ -26,6 +26,10 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - [Limitations](docs/limitations.md), each with its evidence.
 - Rustdoc on every public item of the library.
 
+- A startup warning for every `dp_laplace` column with `consistent = true`: the masked column keeps the sizes of the groups of equal values, which ε does not bound ([consistent noise](docs/experiments/consistent-noise.md)).
+- `--strict` also fails a run when `permutation` or `unique` could not map a value one to one and gave it a keyed hash, which another value may share.
+- The text of the Apache License 2.0 (`LICENSE-APACHE`), which `Cargo.toml` already offered; the MIT text is now `LICENSE-MIT`.
+
 ### Changed
 
 - The output file is written under a temporary name in its directory and renamed over the target only when the run succeeds. The replaced file keeps its permissions, and the temporary file is never more open than it.
@@ -39,6 +43,9 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - `hmac` derives its key from the secret once per run instead of once per value, and writes its hex digits from a table. The output is the same; a value costs 168 ns instead of 437 in the microbenchmark.
 
 ### Fixed
+
+- MariaDB's `/*M! ... */` comments were read as comments, as mysql reads them, so a row inside passed in clear into MariaDB. Their content is now read as code, and with rules a `/*M!` comment that opens a string, a quoted name or a comment is refused, since mysql and MariaDB read what follows differently. The sandbox line mariadb-dump writes first is accepted.
+- Consistent noise named `rand`'s `StdRng`, whose algorithm may change between versions; it now names `ChaCha12Rng`, the same generator, so outputs are unchanged, and a known-answer test fixes them.
 
 - The same file as input and output was emptied before it was read, with exit status 0.
 - `--dry-run` with `-o` emptied the output file.
