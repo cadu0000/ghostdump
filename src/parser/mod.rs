@@ -705,8 +705,9 @@ mod tests {
         ));
         let (statements, _) = held(my, b"/*!40000 UPDATE users SET name = 'x' */;\n");
         assert_eq!(statements, ["UPDATE users SET name = 'x' */;"]);
-        // MariaDB's `/*M!` and optimizer hints stay comments.
-        assert!(!opens_data_block(
+        // MariaDB runs `/*M!`, so a row inside is read as code and masked;
+        // optimizer hints stay comments.
+        assert!(opens_data_block(
             my,
             b"/*M!100000 INSERT INTO users (name) VALUES ('x') */;\n"
         ));

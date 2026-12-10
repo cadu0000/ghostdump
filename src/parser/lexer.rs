@@ -60,6 +60,8 @@ pub struct Lexer {
     comment_first: bool,
     /// MySQL: inside a `/*! ... */` comment, whose content is code.
     version_comment: bool,
+    /// MySQL: the comment opened with `/*M`, which MariaDB's `/*M!` continues.
+    mariadb_marker: bool,
     /// Tag of the current dollar-quoted string, without the `$` signs.
     dollar_tag: Vec<u8>,
     /// How many bytes of the closing `$tag$` have been matched so far.
@@ -79,6 +81,7 @@ impl Lexer {
             comment_prev: 0,
             comment_first: false,
             version_comment: false,
+            mariadb_marker: false,
             dollar_tag: Vec::new(),
             dollar_matched: 0,
         }
@@ -216,12 +219,20 @@ impl Lexer {
 
     fn block_comment_byte(&mut self, byte: u8) -> ByteClass {
         let first = std::mem::take(&mut self.comment_first);
-        if first && byte == b'!' && self.dialect == SqlDialect::Mysql && !self.version_comment {
+        let mariadb = std::mem::take(&mut self.mariadb_marker);
+        let mysql = self.dialect == SqlDialect::Mysql && !self.version_comment;
+        if (first || mariadb) && byte == b'!' && mysql {
             // MySQL runs what follows `/*!` (`/*!40101 SET NAMES utf8mb4 */`),
             // and the mysql client ends statements inside it, so after the
-            // version number it is code. `/*M!` and `/*+` stay comments.
+            // version number it is code. MariaDB runs what follows `/*M!`
+            // in the same way; mysql 8.0 skips it, but a dump can be loaded
+            // into MariaDB, so it is read as code too: a row inside is then
+            // masked rather than copied in clear. `/*+` stays a comment.
             self.state = LexState::VersionNumber;
             return ByteClass::Comment;
+        }
+        if first && byte == b'M' && mysql {
+            self.mariadb_marker = true;
         }
         if self.comment_prev == b'*' && byte == b'/' {
             self.comment_depth -= 1;
@@ -362,8 +373,11 @@ mod tests {
         );
         assert_eq!(classes(mysql, b"/*!SET */;"), "csmcccccvc");
         assert_eq!(classes(mysql, b"/*!*/a"), "csmcvc");
-        // Only `/*!` opens code: MariaDB's `/*M!` and optimizer hints do not.
-        assert_eq!(classes(mysql, b"/*M! a */b"), "csmmmmmmmc");
+        // MariaDB's `/*M!` opens code too; optimizer hints and `/*M` without
+        // `!` do not.
+        assert_eq!(classes(mysql, b"/*M! a */b"), "csmmccccvc");
+        assert_eq!(classes(mysql, b"/*M!100000 a*/"), "csmmmmmmmmcccv");
+        assert_eq!(classes(mysql, b"/*M a */b"), "csmmmmmmc");
         assert_eq!(classes(mysql, b"/*+ a */b"), "csmmmmmmc");
         // A comment inside, and a second version comment after the first.
         assert_eq!(classes(mysql, b"/*!1 a/*b*/c*/"), "csmmcccsmmmccv");
