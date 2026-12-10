@@ -33,6 +33,7 @@ PGHOST=/path/to/socket python3 scripts/client_framing.py
 | Before stage 1.3 (end of stage 1.2, `42c1e7d`) | 22 | 44 | 7 |
 | Stage 1.3 | 0 | 47 | 26 |
 | Stage 2.12 | 0 | 45 | 28 |
+| Stage 2.13 | 0 | 44 | 29 |
 
 Stage 2.12 refuses, with rules, the statements that run code when the dump is loaded (`DO`, `CALL`, `PREPARE`, `EXECUTE`; see [Code run at load time](#code-run-at-load-time)). Two MySQL cases use `DO 1--1` to test `--` without a space, and stop at the `DO` now, before any value is written; the other 71 give the same result as in stage 1.3.
 
@@ -105,7 +106,7 @@ python3 scripts/client_framing.py --assume postgres
 | SQLite | 61 for psql and mysql | 19 | 30 | 12 |
 
 * **PostgreSQL is the guess that mattered**: it is what GhostDump assumed when it found no marker. Read as PostgreSQL, 8 of the 46 MySQL and SQLite cases leak: MySQL's `#` comments and `--` without a space that hold a quote or hide a statement, a version comment that holds an `INSERT`, and sqlite3's `#` lines, dot commands holding a quote, and comments that do not nest. Read as MySQL, one refused case (`pg COPY with escapes`) had already written part of a value, `SECRE`, which loading its output stores.
-* **On a real dump the guess leaked too.** The output of `mysqldump --compact --no-create-info --complete-insert --skip-quote-names` has no marker; read as PostgreSQL, its `\'` did not end a string where mysql ends it, and the names after it were written in clear, with exit status 0. With rules, GhostDump now refuses a dump without markers and asks for `--dialect` (`cli::an_undetected_dialect_is_refused_with_rules`); without rules it still warns and assumes PostgreSQL, and so do `check`, `init`, `estimate` and `persons`, which write no value of a row.
+* **On a real dump the guess leaked too.** The output of `mysqldump --compact --no-create-info --complete-insert --skip-quote-names` has no marker; read as PostgreSQL, its `\'` ended a string that mysql continues (in `'it\'s fine'`, PostgreSQL with `standard_conforming_strings` on reads the backslash as a plain character and the quote as the end), so the reading shifted and the names after it were written in clear, with exit status 0. With rules, GhostDump now refuses a dump without markers and asks for `--dialect` (`cli::an_undetected_dialect_is_refused_with_rules`); without rules it still warns and assumes PostgreSQL, and so do `check`, `init`, `estimate` and `persons`, which write no value of a row.
 * **The 30 real dumps of the corpus are detected but one.** With detection, 29 give their recorded output byte for byte; `sq-data-only`, sqlite3's `.dump --data-only`, has no marker and is refused, as it is with `--dialect sqlite`, because its rows name no columns.
 
 ## Code run at load time
@@ -120,4 +121,18 @@ python3 scripts/client_framing.py --assume postgres
 
 * The cases are written by hand. pg_dump, mysqldump and sqlite3 write none of the 73 forms but the version comments, introducers, comments and the save and restore of settings, so the [real dumps](../roadmap.md) are unchanged by the fixes: 30 of them give the same output before and after. The held-out cases are written by hand too, by the same authors, after the fixes: they test the reading on forms the fixes were not made for, not the dumps people have.
 * Data, and settings, that reach the database through code that runs later or inside another statement are still not seen: a function, procedure or trigger body, a function called by a `SELECT`, a variable assigned by code. GhostDump follows only the `SET` statements and, in PostgreSQL, the `set_config` calls it reads. Since stage 2.12, code that runs when the dump is loaded (`DO`, `CALL`, `PREPARE`, `EXECUTE`) stops a run with rules.
-* Statement ends, comments, client commands and settings follow psql 16, mysql 8.0 and sqlite3 3.45. Other clients, such as MariaDB's, were not checked.
+* Statement ends, comments, client commands and settings follow psql 16, mysql 8.0 and sqlite3 3.45. In stage 2.13 the PostgreSQL and MySQL cases, the held-out ones included, were also run on psql and PostgreSQL 17.12 and on mysql and MySQL 8.4.13 LTS: every case gave the same outcome as on 16.15 and 8.0.46. The mariadb client was not run.
+
+## MariaDB comments (stage 2.13)
+
+mysql 8.0 and 8.4 skip `/*M! ... */` as a comment; MariaDB runs its content, as MySQL runs `/*! ... */`. Up to stage 2.12, GhostDump read it as a comment, so a row inside passed in clear when the dump was loaded into MariaDB. Reading it as code is not safe either: in the case `/*M!100000 it's */ INSERT ...`, the quote opens a string for MariaDB but not for mysql, and read as code the `INSERT` after the comment leaked. No single reading fits both clients, so GhostDump now reads the content as code and, with rules, refuses a `/*M!` comment whose content opens a string, a quoted name or a comment, where the two clients part ways (`parser::tests::test_ambiguous_mariadb_comments_are_refused`). What mariadb-dump writes reads the same in both clients and is not refused: its first line, `/*M!999999\- enable the sandbox mode */`, holds the MariaDB client's `\-`, which turns on the sandbox mode and carries no data, and is accepted as a command the dump tools write.
+
+| Cases | Leaks | Masked | Refused |
+| --- | --- | --- | --- |
+| 73, stage 2.12 | 0 | 45 | 28 |
+| 73, stage 2.13 | 0 | 44 | 29 |
+| 34 in mysqldump's layout, stage 2.12 | 0 | 19 | 15 |
+| 34 in mysqldump's layout, stage 2.13 | 0 | 18 | 16 |
+| 42 held out, stages 2.12 and 2.13 | 0 | 20 | 22 |
+
+The one case that moved, `my mariadb comment with quote`, is the one above: masked before, now refused. The 30 real dumps give the same output. The check is done only between statements: a `/*M!` comment inside the rows of an `INSERT` is read as code but not checked, and no dump tool writes one there.
