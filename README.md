@@ -378,5 +378,5 @@ For reproducible experiments, the hidden `--seed <N>` option fixes every random 
 
 This project is licensed under either of the following licenses, at your option:
 
-* **MIT License** [LICENSE-MIT](https://www.google.com/search?q=LICENSE-MIT) 
-* **Apache License, Version 2.0** [LICENSE-APACHE](https://www.google.com/search?q=LICENSE-APACHE)
+* **MIT License** [LICENSE-MIT](LICENSE-MIT)
+* **Apache License, Version 2.0** [LICENSE-APACHE](LICENSE-APACHE)
