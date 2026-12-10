@@ -1,8 +1,8 @@
 //! The Laplace mechanism of `dp_laplace` columns.
 
 use hmac::Mac;
-use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha12Rng;
 
 use crate::codec::SqlValue;
 use crate::engine::mask::{HmacKey, MaskStats};
@@ -224,15 +224,18 @@ impl LaplaceMechanism {
     }
 
     /// For consistent noise: a generator seeded by HMAC-SHA256 of the
-    /// column label and the clamped value, keyed with the secret.
-    fn prf(&self, key: &HmacKey, value: &[u8]) -> Option<StdRng> {
+    /// column label and the clamped value, keyed with the secret. ChaCha12
+    /// is named, not taken as `StdRng`, whose algorithm `rand` may change
+    /// between versions: the same value must get the same output in every
+    /// run, also after an upgrade.
+    fn prf(&self, key: &HmacKey, value: &[u8]) -> Option<ChaCha12Rng> {
         let label = self.consistent.as_ref()?;
         let mut mac = key.mac();
         mac.update(b"ghostdump/dp_laplace/");
         mac.update(label.as_bytes());
         mac.update(b"\0");
         mac.update(value);
-        Some(StdRng::from_seed(mac.finalize().into_bytes().into()))
+        Some(ChaCha12Rng::from_seed(mac.finalize().into_bytes().into()))
     }
 
     /// `None` stands for a value that is not a number: it takes the midpoint.
@@ -911,6 +914,28 @@ mod tests {
         assert!(m.epsilon() <= 1.0);
         assert!(m.describe().contains("exact integer sampler"));
     }
+
+    #[test]
+    fn test_consistent_noise_known_answer() {
+        // The same secret, column and value must give the same output in every
+        // run and after dependency upgrades: a change here breaks the joins
+        // and releases that rely on it.
+        let mut m = LaplaceMechanism::exact(1.0, 0.0, 100.0, 2, false)
+            .unwrap()
+            .with_consistent_noise();
+        m.bind("users", "salary");
+        let mut rng = StdRng::seed_from_u64(0);
+        let mut stats = MaskStats::default();
+        let out = m.apply(
+            SqlValue::Raw("42".into()),
+            &mut rng,
+            &HmacKey::new("known-answer"),
+            &mut stats,
+        );
+        assert_eq!(format!("{out:?}"), KNOWN_ANSWER);
+    }
+
+    const KNOWN_ANSWER: &str = "Raw([55, 49, 46, 55, 49])"; // 71.71
 
     #[test]
     fn test_consistent_noise_depends_only_on_value_column_and_secret() {

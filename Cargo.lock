@@ -585,6 +585,7 @@ dependencies = [
  "mimalloc",
  "proptest",
  "rand 0.8.6",
+ "rand_chacha 0.3.1",
  "serde",
  "sha2",
  "toml",

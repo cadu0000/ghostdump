@@ -16,6 +16,7 @@ serde = { version = "1.0.228", features = ["derive"] }
 toml = "1.0.3"
 fake = "2.9"
 rand = "0.8"
+rand_chacha = "0.3"
 uuid = "1.10"
 sha2 = "0.10.9"
 hmac = "0.12.1"
