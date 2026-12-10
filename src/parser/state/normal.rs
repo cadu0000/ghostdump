@@ -32,6 +32,9 @@ pub enum NormalEvent {
     /// `\g` or `source`, sqlite3 `.print`), found while such commands are
     /// refused.
     ClientCommand(Vec<u8>),
+    /// A MariaDB `/*M! ... */` comment that opens a string, a quoted name or
+    /// a comment, found while client commands are refused.
+    AmbiguousComment,
 }
 
 /// Longest client command name kept for messages.
@@ -177,6 +180,8 @@ enum Outcome {
     End,
     /// A client command, given as written, to be refused.
     Refuse(Vec<u8>),
+    /// A MariaDB comment that mysql and MariaDB read differently.
+    Ambiguous,
 }
 
 impl NormalState {
@@ -229,6 +234,7 @@ impl NormalState {
 
         match self.advance(byte) {
             Some(Outcome::Refuse(command)) => return NormalEvent::ClientCommand(command),
+            Some(Outcome::Ambiguous) => return NormalEvent::AmbiguousComment,
             Some(Outcome::Data(keyword, len)) => {
                 let start = self.pending.len() - len - 1;
                 return NormalEvent::StartInsertHeader {
@@ -349,6 +355,9 @@ impl NormalState {
         }
 
         let class = self.lexer.feed(byte);
+        if self.lexer.take_ambiguous() && self.refuse_commands {
+            return Some(Outcome::Ambiguous);
+        }
         let in_word = class == ByteClass::Code && is_ident_byte(byte);
         let mut held_from = None;
 
@@ -577,11 +586,20 @@ impl NormalState {
 /// sets `client_encoding` again after the `\connect`. `end` is the byte that
 /// ended the command.
 fn dump_tool_command(dialect: SqlDialect, command: &[u8], end: u8) -> bool {
-    dialect == SqlDialect::Postgres
-        && (matches!(
-            command,
-            b"\\connect" | b"\\c" | b"\\restrict" | b"\\unrestrict"
-        ) || (command == b"\\encoding SQL_ASCII" && matches!(end, b'\n' | b'\r')))
+    match dialect {
+        SqlDialect::Postgres => {
+            matches!(
+                command,
+                b"\\connect" | b"\\c" | b"\\restrict" | b"\\unrestrict"
+            ) || (command == b"\\encoding SQL_ASCII" && matches!(end, b'\n' | b'\r'))
+        }
+        // mariadb-dump starts its output with `/*M!999999\- enable the
+        // sandbox mode */`: the MariaDB client's `\-` turns on sandbox mode,
+        // which forbids the commands that read files or run programs. It
+        // carries no data.
+        SqlDialect::Mysql => command == b"\\-",
+        SqlDialect::Sqlite => false,
+    }
 }
 
 /// mysql reads at most this many bytes of a client command line.

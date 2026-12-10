@@ -36,6 +36,11 @@ pub enum ParseError {
         /// The name of the command, as the dump writes it.
         command: String,
     },
+    /// A MariaDB `/*M! ... */` comment whose content opens a string, a
+    /// quoted name or a comment, while client commands are refused: mysql
+    /// skips the content and MariaDB runs it, so the two clients read the
+    /// rest of the dump differently.
+    AmbiguousComment,
 }
 
 impl fmt::Display for ParseError {
@@ -52,6 +57,13 @@ impl fmt::Display for ParseError {
                  read: client commands can hold data or change how the rest of the dump is \
                  read (variables, other files, another delimiter). Remove it, or run \
                  without rules"
+            ),
+            ParseError::AmbiguousComment => write!(
+                f,
+                "the dump has a MariaDB `/*M! ... */` comment that opens a string, a quoted \
+                 name or a comment: mysql skips its content and MariaDB runs it, so the two \
+                 clients read what follows differently, and a value could pass in clear for \
+                 one of them. Remove the comment, or run without rules"
             ),
         }
     }
@@ -177,6 +189,9 @@ impl SqlParser {
                     Some(SqlEvent::Error(ParseError::ClientCommand {
                         command: String::from_utf8_lossy(&command).into_owned(),
                     }))
+                }
+                NormalEvent::AmbiguousComment => {
+                    Some(SqlEvent::Error(ParseError::AmbiguousComment))
                 }
             },
             State::InsertHeader(header_state) => match header_state.process_byte(byte) {
@@ -744,6 +759,37 @@ mod tests {
             Some(SqlEvent::Error(ParseError::ClientCommand { command })) => Some(command),
             _ => None,
         })
+    }
+
+    #[test]
+    fn test_ambiguous_mariadb_comments_are_refused() {
+        let refused = |sql: &[u8], refuse: bool| {
+            let mut parser = SqlParser::new(SqlDialect::Mysql).refusing_client_commands(refuse);
+            sql.iter().any(|&byte| {
+                matches!(
+                    parser.handle_byte(byte),
+                    Some(SqlEvent::Error(ParseError::AmbiguousComment))
+                )
+            })
+        };
+        let quote = b"/*M!100000 it's */ INSERT INTO users (id, name) VALUES (10, 'x');\n";
+        assert!(refused(quote, true));
+        // Without rules nothing is refused.
+        assert!(!refused(quote, false));
+        // What mariadb-dump writes reads the same in both clients, and its
+        // sandbox command is not refused.
+        let sandbox = b"/*M!999999\\- enable the sandbox mode */\n";
+        assert!(!refused(sandbox, true));
+        let mut parser = SqlParser::new(SqlDialect::Mysql).refusing_client_commands(true);
+        assert!(
+            !sandbox
+                .iter()
+                .any(|&byte| matches!(parser.handle_byte(byte), Some(SqlEvent::Error(_))))
+        );
+        assert!(!refused(
+            b"/*M!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY */;\n",
+            true
+        ));
     }
 
     #[test]

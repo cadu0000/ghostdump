@@ -62,6 +62,12 @@ pub struct Lexer {
     version_comment: bool,
     /// MySQL: the comment opened with `/*M`, which MariaDB's `/*M!` continues.
     mariadb_marker: bool,
+    /// MySQL: the current version comment is MariaDB's `/*M! ... */`.
+    mariadb_comment: bool,
+    /// Set when the content of a `/*M!` comment opens a string, a quoted
+    /// name or a comment: mysql skips that content and MariaDB runs it, so
+    /// the two clients read the rest of the dump differently.
+    ambiguous: bool,
     /// Tag of the current dollar-quoted string, without the `$` signs.
     dollar_tag: Vec<u8>,
     /// How many bytes of the closing `$tag$` have been matched so far.
@@ -82,12 +88,33 @@ impl Lexer {
             comment_first: false,
             version_comment: false,
             mariadb_marker: false,
+            mariadb_comment: false,
+            ambiguous: false,
             dollar_tag: Vec::new(),
             dollar_matched: 0,
         }
     }
 
     pub fn feed(&mut self, byte: u8) -> ByteClass {
+        let was_code = self.state == LexState::Code;
+        let class = self.feed_state(byte);
+        if self.mariadb_comment
+            && was_code
+            && !matches!(self.state, LexState::Code | LexState::VersionNumber)
+        {
+            self.ambiguous = true;
+        }
+        class
+    }
+
+    /// Whether a MariaDB `/*M!` comment opened a string, a quoted name or a
+    /// comment since the last call: mysql and MariaDB then disagree on how
+    /// the rest of the dump reads.
+    pub fn take_ambiguous(&mut self) -> bool {
+        std::mem::take(&mut self.ambiguous)
+    }
+
+    fn feed_state(&mut self, byte: u8) -> ByteClass {
         match self.state {
             LexState::Code => self.code_byte(byte),
             LexState::DashDash => {
@@ -133,6 +160,7 @@ impl Lexer {
     fn code_byte(&mut self, byte: u8) -> ByteClass {
         if self.version_comment && byte == b'/' && self.prev == b'*' {
             self.version_comment = false;
+            self.mariadb_comment = false;
             self.back_to_code(0);
             return ByteClass::VersionEnd;
         }
@@ -222,6 +250,7 @@ impl Lexer {
         let mariadb = std::mem::take(&mut self.mariadb_marker);
         let mysql = self.dialect == SqlDialect::Mysql && !self.version_comment;
         if (first || mariadb) && byte == b'!' && mysql {
+            self.mariadb_comment = mariadb;
             // MySQL runs what follows `/*!` (`/*!40101 SET NAMES utf8mb4 */`),
             // and the mysql client ends statements inside it, so after the
             // version number it is code. MariaDB runs what follows `/*M!`
@@ -360,6 +389,28 @@ mod tests {
     #[test]
     fn test_sqlite_backslash_is_plain() {
         assert_eq!(classes(SqlDialect::Sqlite, b"'a\\' x"), "llllcc");
+    }
+
+    #[test]
+    fn test_mariadb_comment_that_opens_a_quote_is_ambiguous() {
+        let mut lexer = Lexer::new(SqlDialect::Mysql);
+        for &byte in b"/*M!100000 SET x = 1 */;" {
+            lexer.feed(byte);
+            assert!(!lexer.take_ambiguous());
+        }
+        let mut lexer = Lexer::new(SqlDialect::Mysql);
+        let ambiguous = b"/*M!100000 it's */ x".iter().any(|&byte| {
+            lexer.feed(byte);
+            lexer.take_ambiguous()
+        });
+        assert!(ambiguous);
+        // A MySQL `/*!` comment is code for both clients: not ambiguous.
+        let mut lexer = Lexer::new(SqlDialect::Mysql);
+        let ambiguous = b"/*!40101 SET x='a' */;".iter().any(|&byte| {
+            lexer.feed(byte);
+            lexer.take_ambiguous()
+        });
+        assert!(!ambiguous);
     }
 
     #[test]
