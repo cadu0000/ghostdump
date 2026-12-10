@@ -232,6 +232,8 @@ pub struct ColumnUtility {
     pub epsilon: f64,
     /// The noise, or the probability of keeping the category.
     pub utility: Utility,
+    /// Whether equal values get equal outputs (`consistent = true`).
+    pub consistent: bool,
 }
 
 /// A name in the form rules are compared in: each character mapped to upper
@@ -351,6 +353,7 @@ impl CompiledConfig {
                         column: column.name.clone(),
                         epsilon,
                         utility,
+                        consistent: column.masker.is_consistent_noise(),
                     })
                 })
             })

@@ -232,6 +232,11 @@ impl Masker {
         }
     }
 
+    /// Whether the masker draws consistent Laplace noise.
+    pub fn is_consistent_noise(&self) -> bool {
+        matches!(self, Masker::Laplace(m) if m.is_consistent())
+    }
+
     /// Whether the masker draws Laplace noise with the `f64` sampler.
     pub fn uses_f64_sampler(&self) -> bool {
         matches!(self, Masker::Laplace(m) if m.is_f64())

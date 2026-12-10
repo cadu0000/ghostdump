@@ -117,10 +117,12 @@ pub struct Args {
     )]
     pub threads: NonZeroUsize,
 
-    /// Without it, a rule that matches no table or column only warns.
+    /// Without it, a rule that matches no table or column only warns, and so
+    /// does a value that `permutation` or `unique` cannot map one to one.
     #[arg(
         long,
-        help = "Fail when a rule matches no table or column of the input"
+        help = "Fail when a rule matches no table or column of the input, or when \
+                `permutation` or `unique` cannot map a value one to one"
     )]
     pub strict: bool,
 

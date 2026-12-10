@@ -166,6 +166,20 @@ fn run(args: &Args, secret_on_command_line: bool) -> Result<(), Failure> {
             ),
         ));
     }
+    if args.strict && report.unmapped_values > 0 {
+        let written = match pending {
+            Some(_) => not_written,
+            None => " The output was written, but keys may repeat.".to_string(),
+        };
+        return Err(Failure(
+            ExitStatus::Rules,
+            format!(
+                "{} value(s) could not be mapped one to one by `permutation` or `unique` and \
+                 got a keyed hash, which another value may share (--strict).{written}",
+                report.unmapped_values
+            ),
+        ));
+    }
     if let Some(pending) = pending {
         pending
             .commit()
@@ -577,6 +591,16 @@ fn log_utility(config: &CompiledConfig) {
     for column in config.utilities() {
         let name = format!("`{}.{}`", column.table, column.column);
         let epsilon = column.epsilon;
+        if column.consistent {
+            warn!(
+                "{name} has consistent noise: rows with equal values get equal outputs, so \
+                 the masked column keeps the sizes of the groups of equal values. Whoever \
+                 knows how the column's values are distributed can match the largest groups \
+                 to the most common values, whatever ε is; ε bounds what one output says \
+                 about its value, not this pattern. Use it where the values are many and \
+                 rarely repeated (see docs/guarantees.md)"
+            );
+        }
         match column.utility {
             Utility::Noise { std, width } => {
                 info!(

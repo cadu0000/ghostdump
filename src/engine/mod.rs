@@ -100,6 +100,9 @@ pub struct RunReport {
     /// (`lowrite`, `lo_put`, `lo_from_bytea`), which GhostDump copies as
     /// they are. Counted only when there are rules.
     pub large_object_writes: usize,
+    /// Values that `permutation` or `unique` could not map one to one and
+    /// that got a value from a keyed hash, which another value may share.
+    pub unmapped_values: usize,
     /// The rules applied at least once, as (table key, column).
     pub applied_rules: BTreeSet<(String, String)>,
     /// Tables of the input, as they are named there, whose rows no rule
@@ -780,6 +783,7 @@ impl<'a> Reading<'a> {
             data_blocks: self.data_blocks,
             rows_masked: self.rows_masked,
             large_object_writes: self.large_object_writes,
+            unmapped_values: stats.unmapped,
             applied_rules: self
                 .used
                 .iter()

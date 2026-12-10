@@ -1536,6 +1536,19 @@ fn values_a_permutation_cannot_take_are_counted() {
         "{text}"
     );
 
+    // With --strict, a value mapped by a keyed hash fails the run.
+    let strict = run(
+        &["--dialect", "postgres", "-c", path(&rules), "--strict"],
+        Some(GOLDEN_SECRET),
+        dump,
+    );
+    assert!(!strict.status.success());
+    assert!(
+        stderr(&strict).contains("3 value(s) could not be mapped one to one"),
+        "{}",
+        stderr(&strict)
+    );
+
     let small = directory.join("small.toml");
     fs::write(
         &small,
