@@ -34,11 +34,25 @@ dialect at the top of a dump.
 `--held-out` runs the 42 held-out cases instead: statements and literals that
 write rows, from the documented forms of each client and server, written after
 the fixes that the 73 cases led to and frozen before GhostDump ran on them.
+
+`--starts` runs 22 cases, for mysql and MariaDB, on where a statement starts:
+after a comment that one server or client skips and another reads as code.
+
+`--unseen` runs 11 cases of these sets, one for each construct that changes
+where a string, a comment or a statement ends and that no dump of the public
+databases has (`dump_constructs.py`): what those dumps cannot test.
+
+`--mysql COMMAND` runs the mysql cases in another client, with its connection
+options: `--mysql "mariadb --socket=/run/mariadb.sock"` runs them in MariaDB.
+
+Before the cases, each client loads a plain row, which must be stored: a
+client that cannot connect stores nothing, and every case would pass.
 """
 
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -189,6 +203,46 @@ HELD_OUT = [
     ('sq function of a literal', 'sqlite', "INSERT INTO users (id, name) VALUES (13, 'SECRET_HS13'), (14, upper('secret_hs14'));\n"),
 ]
 
+# Where a statement starts, for a server or a client that skips the comment
+# before it: found in stage 2.14, when the first line of mariadb-dump was read
+# as the start of the statement after it.
+SANDBOX = "/*M!999999\\- enable the sandbox mode */ \n"
+LOGS = "CREATE TABLE logs (id int, name varchar(20));\n"
+STARTS = [(name, "mysql", body) for name, body in (
+    ("my sandbox line, insert", SANDBOX + "INSERT INTO users (id, name) VALUES (1, 'SECRET_N1');\n"),
+    ("my first sandbox line, insert", "/*!999999\\- enable the sandbox mode */ \nINSERT INTO users (id, name) VALUES (2, 'SECRET_N2');\n"),
+    ("my sandbox line, set", SANDBOX + "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n/*!40101 SET NAMES utf8mb4 */;\nINSERT INTO users (id, name) VALUES (3, 'SECRET_N3');\n/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;\n"),
+    ("my later version, insert", "/*!99999 foo */ INSERT INTO users (id, name) VALUES (4, 'SECRET_N4');\n"),
+    ("my later version, version insert", "/*!99999 foo */ /*!40000 INSERT INTO users (id, name) VALUES (5, 'SECRET_N5') */;\n"),
+    ("my later version symbol, insert", "/*!99999 ( */ INSERT INTO users (id, name) VALUES (6, 'SECRET_N6');\n"),
+    ("my later version set, insert", "/*!99999 SET x = 1 */ INSERT INTO users (id, name) VALUES (7, 'SECRET_N7');\n"),
+    ("my later version create, insert", "/*!99999 CREATE */ INSERT INTO users (id, name) VALUES (8, 'SECRET_N8');\n"),
+    ("my later version insert, insert", LOGS + "/*!99999 INSERT INTO logs (id, name) VALUES (1, 'a') */ INSERT INTO users (id, name) VALUES (9, 'SECRET_N9');\n"),
+    ("my later version values, insert", LOGS + "/*!99999 INSERT INTO logs (id, name) VALUES */ INSERT INTO users (id, name) VALUES (10, 'SECRET_N10');\n"),
+    ("my later version open row, insert", LOGS + "/*!99999 INSERT INTO logs VALUES (1, */ INSERT INTO users (id, name) VALUES (11, 'SECRET_N11');\n"),
+    ("my later version inside insert", "INSERT INTO users (id, name) /*!99999 foo */ VALUES (12, 'SECRET_N12');\n"),
+    ("my mariadb version, insert", "/*M!100000 COMMIT */ INSERT INTO users (id, name) VALUES (13, 'SECRET_N13');\n"),
+    ("my version create, table as select", "DROP TABLE users;\n/*!40000 CREATE*/ TABLE users AS SELECT 14 AS id, 'SECRET_N14' AS name;\n"),
+    ("my version insert, insert", "/*!40000 INSERT INTO users (id, name) VALUES (15, 'SECRET_N15') */;\nINSERT INTO users (id, name) VALUES (16, 'SECRET_N16');\n"),
+    ("my trigger of mysqldump, insert", "DELIMITER ;;\n/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER t AFTER INSERT ON users FOR EACH ROW BEGIN SET @x = 1; END */;;\nDELIMITER ;\nINSERT INTO users (id, name) VALUES (17, 'SECRET_N17');\n"),
+    ("my view of mysqldump, insert", "/*!50001 CREATE ALGORITHM=UNDEFINED */\n/*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */\n/*!50001 VIEW `v` AS select `users`.`id` AS `id` from `users` */;\nINSERT INTO users (id, name) VALUES (18, 'SECRET_N18');\n"),
+    ("my dashes without space", "--x\nINSERT INTO users (id, name) VALUES (19, 'SECRET_N19');\n"),
+    ("my dashes without space, quote", "--it's\nINSERT INTO users (id, name) VALUES (20, 'SECRET_N20');\n"),
+    ("my dashes after a statement", "SELECT 1; --x\nINSERT INTO users (id, name) VALUES (21, 'SECRET_N21');\n"),
+    ("my dashes, semicolon, insert", "--x; INSERT INTO users (id, name) VALUES (22, 'SECRET_N22');\n"),
+    ("my line of dashes", "----------\nINSERT INTO users (id, name) VALUES (23, 'SECRET_N23');\n"),
+)]
+
+# One case per construct that dump_constructs.py finds in no public dump, in
+# the order of its report.
+UNSEEN_NAMES = (
+    "pg nested comment with quote", "pg E string escaped quote",
+    "my double dash without space", "my \\g terminator", "my version comment insert", "my later version, insert",
+    "my mariadb comment with quote", "my client charset sjis",
+    "sq comment does not nest", "sq hash line", "sq dot command with quote",
+)
+UNSEEN = [case for name in UNSEEN_NAMES for case in CASES + STARTS if case[0] == name]
+
 # Scripts that write the CREATE TABLE themselves.
 FULL_SCRIPTS = [
     (
@@ -217,11 +271,15 @@ def stored_postgres(script):
     return names
 
 
+# The mysql client and its connection options (`--mysql`).
+MYSQL = ["mysql"]
+
+
 def stored_mysql(script):
-    run(["mysql", "-e", f"DROP DATABASE IF EXISTS {SCRATCH}; CREATE DATABASE {SCRATCH}"])
-    run(["mysql", "--force", SCRATCH], stdin=script)
-    names = lines(run(["mysql", "-N", "-B", SCRATCH, "-e", "SELECT name FROM users"]).stdout)
-    run(["mysql", "-e", f"DROP DATABASE IF EXISTS {SCRATCH}"])
+    run(MYSQL + ["-e", f"DROP DATABASE IF EXISTS {SCRATCH}; CREATE DATABASE {SCRATCH}"])
+    run(MYSQL + ["--force", SCRATCH], stdin=script)
+    names = lines(run(MYSQL + ["-N", "-B", SCRATCH, "-e", "SELECT name FROM users"]).stdout)
+    run(MYSQL + ["-e", f"DROP DATABASE IF EXISTS {SCRATCH}"])
     return names
 
 
@@ -233,6 +291,14 @@ def stored_sqlite(script):
 
 
 STORED = {"postgres": stored_postgres, "mysql": stored_mysql, "sqlite": stored_sqlite}
+
+
+def check_clients(dialects):
+    """Stops when a client does not store a plain row."""
+    for dialect in dialects:
+        row = SCHEMA[dialect] + "INSERT INTO users (id, name) VALUES (1, 'control');\n"
+        if STORED[dialect](row.encode()) != ["control"]:
+            sys.exit(f"the {dialect} client stored nothing: check its connection")
 
 
 def check(binary, rules, dialect, script, assume=None):
@@ -333,8 +399,15 @@ def main():
         "--assume", choices=sorted(STORED), help="read the cases of the other dialects as this one"
     )
     parser.add_argument("--held-out", action="store_true", help="run the held-out cases instead")
+    parser.add_argument("--starts", action="store_true", help="run the cases on where a statement starts instead")
+    parser.add_argument("--unseen", action="store_true", help="run the cases that no public dump covers instead")
+    parser.add_argument("--mysql", default="mysql", help="the client of the mysql cases, with its options")
     args = parser.parse_args()
-    wanted = args.dialects.split(",")
+    MYSQL[:] = shlex.split(args.mysql)
+    groups = {"held_out": HELD_OUT, "starts": STARTS, "unseen": UNSEEN}
+    chosen = next((cases for name, cases in groups.items() if getattr(args, name)), CASES)
+    wanted = [d for d in args.dialects.split(",") if d in {dialect for _, dialect, _ in chosen}]
+    check_clients(["mysql"] if args.myanon else wanted)
 
     if args.myanon:
         with tempfile.TemporaryDirectory() as scratch:
@@ -347,9 +420,9 @@ def main():
 
     cases = [
         (name, dialect, (SCHEMA[dialect].encode() if isinstance(body, bytes) else SCHEMA[dialect]) + body)
-        for name, dialect, body in (HELD_OUT if args.held_out else CASES)
+        for name, dialect, body in chosen
     ]
-    if not args.held_out:
+    if chosen is CASES:
         cases += FULL_SCRIPTS
     counts = {}
     noted = 0

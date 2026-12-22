@@ -12,7 +12,8 @@ real     the real dumps of pg_dump and mysqldump in tests/corpus/real (no
          a column with a rule of the restored database is a leak. A restore
          with more client errors than the original's is reported.
 framing  the 34 MySQL cases of client_framing.py, in mysqldump's layout, with
-         a rule on users.name, judged as client_framing.py judges them.
+         a rule on users.name, judged as client_framing.py judges them; with
+         --unseen, the MySQL cases of the constructs no public dump has.
 perf     time and peak memory on the dumps of 3,000,000 rows written by
          pg_dump and mysqldump (--perf-pg, --perf-mysql; made as in
          docs/benchmarks.md, "Real dumps"), with a constant on users.name and
@@ -249,7 +250,7 @@ def framing(args):
         if args.anonymize_mysqldump:
             am = anonymize_mysqldump_rules([("users", [("name", 2)])])
             tools.append(("anonymize-mysqldump", [args.anonymize_mysqldump, "--config", write_rules(work, am, "am.json")]))
-        for name, dialect, body in cf.CASES:
+        for name, dialect, body in cf.UNSEEN if args.unseen else cf.CASES:
             if dialect != "mysql":
                 continue
             body = cf.mysqldump_layout(body)
@@ -355,6 +356,7 @@ def main():
     parser.add_argument("--gopg", help="gopg-anonymiser binary")
     parser.add_argument("--perf-pg", help="pg_dump output of 3,000,000 rows")
     parser.add_argument("--perf-mysql", help="mysqldump output of 3,000,000 rows")
+    parser.add_argument("--unseen", action="store_true", help="framing: only the cases no public dump covers")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--out", help="CSV of the results")
     args = parser.parse_args()
