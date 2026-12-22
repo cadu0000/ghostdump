@@ -296,7 +296,12 @@ pub fn detect_dialect(prefix: &[u8]) -> Option<SqlDialect> {
 
     if has("PostgreSQL database dump") || has("SET standard_conforming_strings") {
         Some(SqlDialect::Postgres)
-    } else if has("MySQL dump") || has("MariaDB dump") || has("/*!40101") {
+    } else if has("MySQL dump")
+        || has("MariaDB dump")
+        || has("/*!40101")
+        // The first line of mariadb-dump, the only one with `--compact`.
+        || has("999999\\- enable the sandbox mode")
+    {
         Some(SqlDialect::Mysql)
     } else if has("PRAGMA foreign_keys") || has("BEGIN TRANSACTION;") {
         Some(SqlDialect::Sqlite)
@@ -365,6 +370,11 @@ mod tests {
         );
         assert_eq!(
             detect_dialect(b"-- MySQL dump 10.13  Distrib 8.0.36\n"),
+            Some(SqlDialect::Mysql)
+        );
+        // `mariadb-dump --compact` writes no other mark.
+        assert_eq!(
+            detect_dialect(b"/*M!999999\\- enable the sandbox mode */ \nINSERT INTO `t`"),
             Some(SqlDialect::Mysql)
         );
         assert_eq!(
