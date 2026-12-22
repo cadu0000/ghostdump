@@ -16,10 +16,11 @@ empty database; and that database is compared with the source:
 
 The outcome is `masked` when all three hold, `leak` when the first or the
 third fails, `altered` when only the second does, and `refused` when the
-tool stops with an error. The tool `none` copies the dump: it must leak in
-every case, or the check would not see a leak, and alter nothing, or the
-dump itself would not give the database back. A layout in which the dump tool
-itself fails is reported and left out.
+tool stops with an error; `messages` counts the lines the tool wrote to
+standard error, with or without one. The tool `none` copies the dump: it must
+leak in every case, or the check would not see a leak, and alter nothing, or
+the dump itself would not give the database back. A layout in which the dump
+tool itself fails is reported and left out.
 
     cargo build --release
     PGHOST=/var/run/postgresql python3 scripts/public_dumps.py \\
@@ -36,6 +37,7 @@ variables, and mysql and mysqldump from their option files. MariaDB runs with
 
 import argparse
 import csv
+import filecmp
 import hashlib
 import json
 import os
@@ -44,6 +46,7 @@ import shlex
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -64,6 +67,9 @@ SAKILA_PEOPLE = {
 NORTHWIND_PEOPLE = {"company": TEXT, "last_name": TEXT, "first_name": TEXT, "email_address": None,
                     "business_phone": None, "home_phone": None, "mobile_phone": None, "fax_number": None,
                     "address": None, "zip_postal_code": None}
+# The rows that employees loads in both DBMSs, in the order of its scripts.
+EMPLOYEES_ROWS = [f"load_{part}.dump" for part in ("departments", "employees", "dept_emp", "dept_manager", "titles",
+                                                   "salaries1", "salaries2", "salaries3")]
 # Per DBMS and database: the folder of the published scripts, the scripts in
 # order, and the rules: a constant or NULL (`None`) per column.
 SOURCES = {
@@ -100,6 +106,9 @@ SOURCES = {
             "humanresources.employee": {"nationalidnumber": TEXT, "loginid": TEXT, "birthdate": DATE},
             "sales.creditcard": {"cardnumber": TEXT},
         }),
+        "employees": ("datacharmer/test_db", ["postgresql/employees.sql"] + EMPLOYEES_ROWS, {
+            "employees": {"birth_date": DATE, "first_name": TEXT, "last_name": TEXT},
+        }),
     },
     "mysql": {
         "sakila": ("jooq/sakila/mysql-sakila-db", ["mysql-sakila-schema.sql", "mysql-sakila-insert-data.sql"],
@@ -119,6 +128,19 @@ SOURCES = {
         }),
         "employees": ("datacharmer/test_db", ["employees.sql"], {
             "employees": {"birth_date": DATE, "first_name": TEXT, "last_name": TEXT},
+        }),
+        "dellstore": ("fortunewalla/dvdstore/mysql", ["ds2_schema.sql", "ds2_data.sql"], {
+            "customers": {"FIRSTNAME": TEXT, "LASTNAME": TEXT, "ADDRESS1": TEXT, "ADDRESS2": None, "EMAIL": None,
+                          "PHONE": None, "CREDITCARD": TEXT, "CREDITCARDEXPIRATION": TEXT, "PASSWORD": TEXT,
+                          "INCOME": None},
+        }),
+        "adventureworks": ("kliewkliew/mysql-adventureworks", ["AdventureWorks.sql.tar.gz"], {
+            "contact": {"FirstName": TEXT, "MiddleName": None, "LastName": TEXT, "EmailAddress": None,
+                        "Phone": None, "PasswordHash": TEXT, "PasswordSalt": TEXT, "AdditionalContactInfo": None},
+            "individual": {"Demographics": None},
+            "address": {"AddressLine1": TEXT, "AddressLine2": None, "PostalCode": TEXT},
+            "employee": {"NationalIDNumber": TEXT, "LoginID": TEXT, "BirthDate": DATE},
+            "creditcard": {"CardNumber": TEXT},
         }),
     },
     "sqlite": {
@@ -196,9 +218,9 @@ class Postgres:
         return error_lines(run(["psql", "-X", "-q", "-d", db, "-f", str(path)]))
 
     def fill(self, db, script, folder):
-        """Loads a published script, without the lines of chinook's that
-        create a database of its own and connect to it."""
-        script = re.sub(rb"(?m)^(CREATE DATABASE|DROP DATABASE|\\c) .*$", b"", script)
+        """Loads a published script, without the lines of chinook's and of
+        employees' that create a database of its own and connect to it."""
+        script = re.sub(rb"(?m)^(CREATE DATABASE|DROP DATABASE|\\c|\\connect) .*$", b"", script)
         command = ["psql", "-X", "-q", "-d", db]
         return error_lines(subprocess.run(command, input=script, capture_output=True, check=False, cwd=folder))
 
@@ -239,6 +261,10 @@ class Postgres:
         lines = {line for line in self.rows(db, table, [column])}
         return lines - {b"\\N", b""}
 
+    def binaries(self, db, rules):
+        """None to add: pg_dump writes binary columns in hexadecimal."""
+        return []
+
 
 class Mysql:
     dialect = "mysql"
@@ -271,7 +297,10 @@ class Mysql:
         """Loads a published script, without the statements that create a
         database of its own and select it."""
         script = re.sub(rb"(?im)^\s*(CREATE|DROP)\s+(DATABASE|SCHEMA)\b[^;]*;", b"", script)
-        script = re.sub(rb"(?im)^\s*USE\s+`?\w+`?\s*;", b"", script).replace(b"`northwind`.", b"")
+        script = re.sub(rb"(?im)^\s*USE\s+`?\w+`?\s*;", b"", script)
+        script = re.sub(rb"`(northwind|adventureworks)`\.", b"", script)
+        if self.name == "mariadb":  # It has no such collation, which mysqldump 8.0 wrote in Dell Store's schema.
+            script = script.replace(b"utf8mb4_0900_ai_ci", b"utf8mb4_general_ci")
         script = b"SET autocommit=0;\n" + script + b"\nCOMMIT;\n"
         return error_lines(subprocess.run(self.client + ["--force", db], input=script, capture_output=True,
                                           check=False, cwd=folder))
@@ -296,7 +325,7 @@ class Mysql:
             table, column, kind = line.split("\t")
             tables.setdefault(table, []).append(column)
             if "blob" in kind or "binary" in kind or kind in ("bit", "geometry", "point"):
-                self.binary[table, column] = True
+                self.binary[table, column] = kind
         return tables
 
     def rows(self, db, table, columns):
@@ -306,9 +335,29 @@ class Mysql:
     def values(self, db, table, column):
         return set(self.rows(db, table, [column])) - {b"NULL", b""}
 
+    def binaries(self, db, rules):
+        """The bytes of the binary columns without a rule, which mysqldump
+        writes as they are: AdventureWorks keeps Word files, with the names of
+        their authors."""
+        return [bytes.fromhex(value.decode()) for table, columns in self.tables(db).items() for column in columns
+                if re.search("blob|binary", self.binary.get((table, column), "")) and column not in rules.get(table, {})
+                for value in self.values(db, table, column)]
+
+
+def read_script(path):
+    """A published script, taken out of its archive when it comes in one."""
+    if path.name.endswith(".tar.gz"):
+        with tarfile.open(path) as archive:
+            return archive.extractfile(archive.next()).read()
+    return path.read_bytes()
+
 
 def joined(folder, scripts):
-    return b"\n".join((folder / script).read_bytes() for script in scripts)
+    text = b"\n".join(read_script(folder / script) for script in scripts)
+    if scripts[0].startswith("postgresql/"):
+        # employees shares MySQL's rows, and its load_employees_db.sh takes the backquotes out.
+        text = text.replace(b"`", b"")
+    return text
 
 
 def inlined(folder, script):
@@ -377,6 +426,10 @@ class Sqlite:
         found = self.query(db, f'SELECT DISTINCT "{column}" FROM "{table}"')
         return {v if isinstance(v, bytes) else str(v).encode() for (v,) in found} - {b"None", b""}
 
+    def binaries(self, db, rules):
+        """None to add: sqlite3 writes binary values in hexadecimal."""
+        return []
+
 
 class Snapshot:
     """What a database holds, split by the rules: the values of each column
@@ -421,7 +474,7 @@ def found_in(values, path):
 def without_null(ruled):
     """The rules of a table for a tool that cannot write NULL, with a
     constant that the column accepts."""
-    return {column: constant or (DATE if "birth" in column.lower() else "0" if column == "income" else TEXT)
+    return {column: constant or (DATE if "birth" in column.lower() else "0" if column.lower() == "income" else TEXT)
             for column, constant in ruled.items()}
 
 
@@ -474,9 +527,15 @@ def nxs(binary, dialect, rules, columns, work):
 
 
 def anonymize_mysqldump(binary, dialect, rules, columns, work):
-    """It finds a column by its position, and its `purge` writes an empty string."""
+    """It finds a column by its position. Its `purge` writes an empty string,
+    which a column of dates or numbers rejects in the strict mode of MySQL, so
+    these get the generator whose values they take."""
+    def kind(column):
+        return ("creditCardExpiryDate" if "birth" in column.lower() else
+                "companyNumber" if column.lower() == "income" else "purge")
+
     patterns = [{"tableName": table, "fields": [
-        {"field": column, "position": columns[table].index(column) + 1, "type": "purge", "constraints": None}
+        {"field": column, "position": columns[table].index(column) + 1, "type": kind(column), "constraints": None}
         for column in ruled]} for table, ruled in rules.items()]
     path = Path(work) / "anonymize-mysqldump.json"
     path.write_text(json.dumps({"patterns": patterns}))
@@ -541,7 +600,12 @@ def run_tools(dbms, name, db, label, dump, load, rules, source, tools, keep):
             result = subprocess.run(command, stdin=src, stdout=dst, stderr=subprocess.PIPE, check=False)
         seconds = time.monotonic() - started
         errors, changed = [], []
-        if result.returncode:
+        control = next((r for r in results if r["tool"] == "none"), None)
+        if control and not result.returncode and filecmp.cmp(dump, output, shallow=False):
+            # A copy of the dump, byte for byte, does what the control did.
+            outcome, why = control["outcome"], control["why"]
+            errors, changed = [None] * control["load_errors"], [None] * control["tables_changed"]
+        elif result.returncode:
             shown = error_lines(result) or result.stderr.decode(errors="replace").splitlines()[-1:]
             outcome, why = "refused", (shown or [""])[0][:300]
         else:
@@ -552,10 +616,11 @@ def run_tools(dbms, name, db, label, dump, load, rules, source, tools, keep):
             dbms.drop(target)
         results.append({"dbms": dbms.name, "database": name, "layout": label, "tool": tool, "outcome": outcome,
                         "why": why, "tables_changed": len(changed), "load_errors": len(errors),
-                        "exit": result.returncode, "bytes": dump.stat().st_size, "rows": source.count,
+                        "exit": result.returncode, "messages": len(result.stderr.splitlines()),
+                        "bytes": dump.stat().st_size, "rows": source.count,
                         "seconds": round(seconds, 2)})
         print(f"{dbms.name:9} {name:14} {label:34} {tool:20} {outcome:8} {why[:90]}"
-              + (f" [{len(errors)} load errors: {errors[0][:80]}]" if errors else ""), flush=True)
+              + (f" [{len(errors)} load errors: {(errors[0] or 'as the control')[:80]}]" if errors else ""), flush=True)
         output.unlink()
     if not keep:
         dump.unlink()
@@ -617,7 +682,7 @@ def take_source(dbms, name, repos, work):
     source = Snapshot(dbms, db, rules, keep_text=True)
     source.only_masked = {v for column in source.masked.values() for v in column if len(v) >= SHORTEST}
     others = Path(work) / f"{dbms.name}-{name}.others"
-    others.write_bytes(b"\n".join(source.text + [dbms.schema(db)]))
+    others.write_bytes(b"\n".join(source.text + dbms.binaries(db, rules) + [dbms.schema(db)]))
     source.text = []
     # Each pass finds the longest value at a place, and the next the shorter
     # ones that it hid (`Francis` in `Francisco`).

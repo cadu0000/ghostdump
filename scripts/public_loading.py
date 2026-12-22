@@ -3,12 +3,13 @@
 For each database of public_dumps.py, two rules files mask the default
 output of the dump tool: with the strategies the first paper had (`hmac` on
 the keys, `faker_email`, noise without limits), and with rules that fit each
-column (`permutation` on integer keys, `unique = true`, `clamp_output`). Both
-put a rule on the key of the people and on every column that refers to it,
-which the script finds by following the foreign keys in the catalog of the
-DBMS. The real client loads the output into an empty database. The script
-counts the rows of the tables with rules, the rows of each foreign key that
-find their match, and the errors of the client.
+column (`permutation` on integer keys, `unique = true`, `clamp_output`,
+`randomized_response` where the first paper drew a category). Both put a rule
+on the key of the people and on every column that refers to it, which the
+script finds by following the foreign keys in the catalog of the DBMS. The
+real client loads the output into an empty database. The script counts the
+rows of the tables with rules, the rows of each foreign key that find their
+match, and the errors of the client.
 
     PGHOST=/var/run/postgresql python3 scripts/public_loading.py \\
         --repos DIR --dbms postgres,mysql,sqlite --out loading.csv
@@ -39,17 +40,34 @@ def noise(low, high, scale):
     return rule, rule + ", clamp_output = true"
 
 
+def answer(*categories):
+    """The first paper had no randomized response: it drew a category."""
+    listed = "[" + ", ".join(f'"{category}"' for category in categories) + "]"
+    return (f'strategy = "random_choice", options = {listed}',
+            f'strategy = "randomized_response", epsilon = 1.0, categories = {listed}')
+
+
 # Per DBMS and database: the keys of the people, and the other rules, as the
 # first paper had them and as they fit the column. The bounds are round
 # numbers around the range of the column.
+COUNTRY = answer("Argentina", "Australia", "Austria", "Belgium", "Brazil", "Canada", "Chile", "Czech Republic",
+                 "Denmark", "Finland", "France", "Germany", "Hungary", "India", "Ireland", "Italy", "Netherlands",
+                 "Norway", "Poland", "Portugal", "Spain", "Sweden", "USA", "United Kingdom")
+GENDER, MARITAL = answer("M", "F"), answer("M", "S")
 CHINOOK = {
     "keys": ["Customer.CustomerId", "Employee.EmployeeId"],
     "rules": {"Customer.FirstName": NAME, "Customer.Email": EMAIL, "Employee.Email": EMAIL,
-              "Invoice.Total": noise(0, 30, 2)},
+              "Customer.Country": COUNTRY, "Invoice.Total": noise(0, 30, 2)},
 }
 SAKILA = {
     "keys": ["customer.customer_id", "staff.staff_id"],
-    "rules": {"customer.first_name": NAME, "customer.email": EMAIL, "payment.amount": noise(0, 12, 2)},
+    "rules": {"customer.first_name": NAME, "customer.email": EMAIL, "customer.active": answer("0", "1"),
+              "payment.amount": noise(0, 12, 2)},
+}
+EMPLOYEES = {
+    "keys": ["employees.emp_no"],
+    "rules": {"employees.last_name": ('strategy = "fixed", value = "MASKED"',) * 2, "employees.gender": GENDER,
+              "salaries.salary": noise(38000, 160000, 0)},
 }
 FITS = {
     "postgres": {
@@ -57,21 +75,23 @@ FITS = {
         "chinook": {
             "keys": ["customer.customer_id", "employee.employee_id"],
             "rules": {"customer.first_name": NAME, "customer.email": EMAIL, "employee.email": EMAIL,
-                      "invoice.total": noise(0, 30, 2)},
+                      "customer.country": COUNTRY, "invoice.total": noise(0, 30, 2)},
         },
         "dellstore": {
             "keys": ["customers.customerid"],
             "rules": {"customers.firstname": NAME, "customers.username": EMAIL, "customers.email": EMAIL,
-                      "customers.creditcard": CARD, "customers.income": noise(20000, 100000, 0),
-                      "customers.age": noise(18, 90, 0)},
+                      "customers.creditcard": CARD, "customers.gender": GENDER,
+                      "customers.income": noise(20000, 100000, 0), "customers.age": noise(18, 90, 0)},
         },
         "adventureworks": {
             "keys": ["person.businessentity.businessentityid"],
             "rules": {"person.person.firstname": NAME, "person.emailaddress.emailaddress": EMAIL,
                       "sales.creditcard.cardnumber": CARD,
+                      "humanresources.employee.gender": GENDER, "humanresources.employee.maritalstatus": MARITAL,
                       "humanresources.employee.vacationhours": noise(-40, 240, 0),
                       "humanresources.employee.sickleavehours": noise(0, 120, 0)},
         },
+        "employees": EMPLOYEES,
     },
     "mysql": {
         "sakila": SAKILA,
@@ -79,12 +99,23 @@ FITS = {
         "northwind": {
             "keys": ["customers.id", "employees.id"],
             "rules": {"customers.first_name": NAME, "employees.email_address": EMAIL,
+                      "customers.job_title": answer("Accounting Assistant", "Accounting Manager", "Owner",
+                                                    "Purchasing Assistant", "Purchasing Manager",
+                                                    "Purchasing Representative"),
                       "orders.shipping_fee": noise(0, 300, 4)},
         },
-        "employees": {
-            "keys": ["employees.emp_no"],
-            "rules": {"employees.last_name": ('strategy = "fixed", value = "MASKED"',) * 2,
-                      "salaries.salary": noise(38000, 160000, 0)},
+        "employees": EMPLOYEES,
+        "dellstore": {
+            "keys": ["customers.CUSTOMERID"],
+            "rules": {"customers.FIRSTNAME": NAME, "customers.USERNAME": EMAIL, "customers.EMAIL": EMAIL,
+                      "customers.CREDITCARD": CARD, "customers.GENDER": GENDER,
+                      "customers.INCOME": noise(20000, 100000, 0), "customers.AGE": noise(18, 90, 0)},
+        },
+        "adventureworks": {
+            "keys": ["contact.ContactID", "employee.EmployeeID", "customer.CustomerID"],
+            "rules": {"contact.FirstName": NAME, "contact.EmailAddress": EMAIL, "creditcard.CardNumber": CARD,
+                      "employee.Gender": GENDER, "employee.MaritalStatus": MARITAL,
+                      "employee.VacationHours": noise(-40, 240, 0), "employee.SickLeaveHours": noise(0, 120, 0)},
         },
     },
     "sqlite": {
@@ -92,9 +123,31 @@ FITS = {
         "chinook": CHINOOK,
         "northwind": {
             "keys": ["Customers.CustomerID", "Employees.EmployeeID"],
-            "rules": {"Customers.ContactName": NAME, "Orders.Freight": noise(0, 1000, 2)},
+            "rules": {"Customers.ContactName": NAME, "Orders.Freight": noise(0, 1000, 2),
+                      "Customers.ContactTitle": answer("Accounting Manager", "Assistant Sales Agent",
+                                                       "Assistant Sales Representative", "Marketing Assistant",
+                                                       "Marketing Manager", "Order Administrator", "Owner",
+                                                       "Owner/Marketing Assistant", "Sales Agent", "Sales Associate",
+                                                       "Sales Manager", "Sales Representative")},
         },
     },
+}
+# The MySQL port of AdventureWorks declares no foreign key. These are the ones
+# of Microsoft's original that hold the key of a person.
+LINKS = {
+    ("mysql", "adventureworks"): [
+        *((table, "ContactID", "contact", "ContactID") for table in
+          ("contactcreditcard", "employee", "individual", "salesorderheader", "storecontact", "vendorcontact")),
+        *((table, "EmployeeID", "employee", "EmployeeID") for table in
+          ("employeeaddress", "employeedepartmenthistory", "employeepayhistory", "jobcandidate", "purchaseorderheader")),
+        ("employee", "ManagerID", "employee", "EmployeeID"),
+        ("salesperson", "SalesPersonID", "employee", "EmployeeID"),
+        *((table, "SalesPersonID", "salesperson", "SalesPersonID") for table in
+          ("salesorderheader", "salespersonquotahistory", "salesterritoryhistory", "store")),
+        *((table, "CustomerID", "customer", "CustomerID") for table in
+          ("customeraddress", "individual", "salesorderheader", "store")),
+        ("storecontact", "CustomerID", "store", "CustomerID"),
+    ],
 }
 
 
@@ -188,7 +241,8 @@ def counts(dbms, db, tables, joined):
 def one(dbms, name, repos, binary, work):
     db, _, _ = pd.take_source(dbms, name, repos, work)
     fit = FITS[dbms.dialect][name]
-    columns, joined = linked(fit["keys"], foreign_keys(dbms, db))
+    foreign = foreign_keys(dbms, db) or LINKS.get((dbms.dialect, name), [])
+    columns, joined = linked(fit["keys"], foreign)
     tables = {c.rpartition(".")[0].lower() for c in list(columns) + list(fit["rules"])}
     tables = [t for t in dbms.tables(db) if t.lower() in tables]
     source_rows, source_matched = counts(dbms, db, tables, joined)
