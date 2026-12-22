@@ -3,8 +3,9 @@
 For each dump size and format, generates a dump with sql_generator.py (fixed
 seed), decompresses it once, and runs the CLI several times per rule
 configuration. Each run records wall time and peak resident memory (VmHWM,
-polled from /proc while the process runs, so no external tool is needed). Results go to a CSV with one row
-per run, and a summary of medians is printed.
+polled from /proc while the process runs; on macOS, which has no /proc, the
+maximum resident set size that /usr/bin/time -l prints). Results go to a CSV
+with one row per run, and a summary of medians is printed.
 
 Example:
 
@@ -132,6 +133,14 @@ def run_once(binary, config, dump, threads=None, flags=()):
     return measure(command, env)
 
 
+def time_l_peak(stderr):
+    """The peak that macOS's `/usr/bin/time -l` prints, in KiB: it gives bytes."""
+    for line in stderr.splitlines():
+        if line.strip().endswith("maximum resident set size"):
+            return int(line.split()[0]) // 1024
+    return 0
+
+
 def measure(command, env, stdin=None):
     """Runs `command`, with the file `stdin` as its standard input if given
     and its standard output discarded; returns the measures of the run.
@@ -141,6 +150,9 @@ def measure(command, env, stdin=None):
     child inherited from this Python process before exec; its other
     fields are kept.
     """
+    macos = sys.platform == "darwin"
+    if macos:
+        command = ["/usr/bin/time", "-l"] + command
     # A file, not a pipe: a build that logs one line per value would fill a
     # pipe and block before exiting.
     errors = tempfile.TemporaryFile()
@@ -170,6 +182,8 @@ def measure(command, env, stdin=None):
     errors.close()
     if os.waitstatus_to_exitcode(status) != 0:
         sys.exit(f"run failed: {' '.join(command)}\n{stderr}")
+    if macos:
+        peak = time_l_peak(stderr)
     return {
         "seconds": seconds,
         "max_rss_kib": peak,
