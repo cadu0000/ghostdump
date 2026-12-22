@@ -41,6 +41,8 @@ Rows whose exact value the attacker recovers, mean over 20 repetitions (smallest
 * **Consistent noise gives away the common values at every ε.** For the hours at ε = 1, knowing the distribution recovers 86% of the rows and knowing the histogram 91%. For the age, a column without a dominant value, 19% and 33% at ε = 1, and up to 73% at ε = 0.1 with the histogram.
 * **The pattern is strongest at small ε**, where the noise spreads distinct values apart and they rarely share an output, and weakens as ε grows and distinct values collide.
 
+Run again on the build of stage 2.14 (`8754e87`) at ε = 1, with 20 repetitions and new secrets, the attack recovers 84.8% [76.5, 91.2] of the hours with the distribution known and 88.3% [77.5, 96.2] with the histogram, and 18.1% [8.8, 33.6] and 37.7% [7.5, 78.7] of the ages. Each mean is within the range of its row above. Raw results: [2026-12-consistent-noise-2.14.csv](../bench-results/2026-12-consistent-noise-2.14.csv).
+
 ## What changed
 
 * GhostDump warns at startup for every column with consistent noise that the masked column keeps the sizes of the groups of equal values, and that ε does not bound this pattern.
