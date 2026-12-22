@@ -261,6 +261,25 @@ python3 scripts/utility_checks.py em-iterations --adult-dir adult/
 
 The best number of iterations differs with ε and is found here with the truth, so it cannot be used as the estimator's rule; the tables above keep the rule of the first version. `ghostdump estimate` chooses it without the truth: see [estimates shipped with the tool](#estimates-shipped-with-the-tool).
 
+### The same SQL on both databases (December 2026)
+
+The tables above are means over ten repetitions. This is one run, as a person who queries the masked database would see it: `age` masked with `dp_laplace` on the bounds [0, 100], without `clamp_output`, and both dumps loaded into PostgreSQL 16.15 (`8754e87`, `--seed 1`).
+
+```bash
+PGHOST=/var/run/postgresql python3 scripts/sql_queries.py --adult-dir path/to/adult --out queries.csv
+```
+
+| Query | Original | ε = 1 | ε = 2 | ε = 5 | ε = 10 |
+| --- | --- | --- | --- | --- | --- |
+| `SELECT round(AVG(age), 2) FROM adult` | 38.64 | 39.47 | 38.96 | 38.56 | 38.68 |
+| `SELECT COUNT(*) FROM adult WHERE age BETWEEN 30 AND 39` | 12,929 | 2,225 | 3,895 | 7,476 | 10,134 |
+| `SELECT COUNT(*) FROM adult WHERE age < 18` | 595 | 19,826 | 16,554 | 10,523 | 5,964 |
+| `SELECT COUNT(*) FROM adult WHERE age < 0 OR age > 100` | 0 | 29,829 | 18,823 | 5,722 | 1,089 |
+| `SELECT percentile_cont(0.9) WITHIN GROUP (ORDER BY age) FROM adult` | 58 | 201 | 121 | 76 | 64 |
+| `SELECT MAX(age) FROM adult` | 90 | 1,006 | 565 | 262 | 155 |
+
+Only the mean survives: its noise cancels over the rows, while a count or a percentile reads each noisy value. Raw results: [2026-12-sql-queries.csv](../bench-results/2026-12-sql-queries.csv).
+
 ## Categorical columns
 
 **Synthetic `status`, total variation distance, ε = 1**
