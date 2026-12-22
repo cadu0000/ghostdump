@@ -280,6 +280,21 @@ PGHOST=/var/run/postgresql python3 scripts/sql_queries.py --adult-dir path/to/ad
 
 Only the mean survives: its noise cancels over the rows, while a count or a percentile reads each noisy value. Raw results: [2026-12-sql-queries.csv](../bench-results/2026-12-sql-queries.csv).
 
+## One value, draw by draw
+
+What `dp_laplace` writes for a salary of 4,500.00 on the bounds [0, 10,000], with `--seed 1` and without `clamp_output` (`scripts/laplace_draws.py`):
+
+| | ε = 1 | ε = 5 | ε = 10 |
+| --- | --- | --- | --- |
+| First 10 draws | 11,489.68; 28,154.36; 3,022.07; 5,860.31; −17,438.03; 5,202.00; 14,530.57; 4,286.18; 14,723.54; 14,983.77 | 5,897.93; 9,230.87; 4,204.42; 6,117.41; 112.40; 4,640.40; 6,506.11; 4,457.24; 4,085.94; 5,509.94 | 5,427.44; 2,613.02; 3,711.62; 1,717.54; 5,030.87; 3,864.68; 4,214.63; 5,062.80; 3,603.82; 4,577.87 |
+| Mean of the 10 | 8,481.44 | 5,076.27 | 3,982.43 |
+| Mean of 1,000 | 5,096.77 | 4,484.32 | 4,573.93 |
+| Mean of 100,000 | 4,495.29 | 4,508.73 | 4,512.59 |
+| Standard deviation of the 100,000 | 14,198.55 | 2,839.55 | 1,416.00 |
+| Below 0 or above 10,000 | 60.9% | 8.5% | 0.8% |
+
+One value says little about the person at ε = 1, and the noise cancels in the mean of many rows. The last line is what `clamp_output = true` brings back to the bounds: at ε = 1, three outputs in five. Raw results: [2026-12-laplace-draws.csv](../bench-results/2026-12-laplace-draws.csv).
+
 ## Categorical columns
 
 **Synthetic `status`, total variation distance, ε = 1**
