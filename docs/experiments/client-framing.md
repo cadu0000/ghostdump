@@ -34,6 +34,10 @@ PGHOST=/path/to/socket python3 scripts/client_framing.py
 | Stage 1.3 | 0 | 47 | 26 |
 | Stage 2.12 | 0 | 45 | 28 |
 | Stage 2.13 | 0 | 44 | 29 |
+| Stage 2.14 (`8754e87`) | 0 | 44 | 29 |
+| The first paper's version (`3849e9e`) | 7, and 10 more lose rows | 56 | 0 |
+
+The first paper's version leaks in fewer cases than the build of stage 1.2 because it does not copy a statement it does not understand: it drops the rows, or writes them so that they do not load. On the 42 held-out cases it leaks in 14 and loses rows in 10.
 
 Stage 2.12 refuses, with rules, the statements that run code when the dump is loaded (`DO`, `CALL`, `PREPARE`, `EXECUTE`; see [Code run at load time](#code-run-at-load-time)). Two MySQL cases use `DO 1--1` to test `--` without a space, and stop at the `DO` now, before any value is written; the other 71 give the same result as in stage 1.3.
 
@@ -121,11 +125,11 @@ python3 scripts/client_framing.py --assume postgres
 
 * The cases are written by hand. pg_dump, mysqldump and sqlite3 write none of the 73 forms but the version comments, introducers, comments and the save and restore of settings, so the [real dumps](../roadmap.md) are unchanged by the fixes: 30 of them give the same output before and after. The held-out cases are written by hand too, by the same authors, after the fixes: they test the reading on forms the fixes were not made for, not the dumps people have.
 * Data, and settings, that reach the database through code that runs later or inside another statement are still not seen: a function, procedure or trigger body, a function called by a `SELECT`, a variable assigned by code. GhostDump follows only the `SET` statements and, in PostgreSQL, the `set_config` calls it reads. Since stage 2.12, code that runs when the dump is loaded (`DO`, `CALL`, `PREPARE`, `EXECUTE`) stops a run with rules.
-* Statement ends, comments, client commands and settings follow psql 16, mysql 8.0 and sqlite3 3.45. In stage 2.13 the PostgreSQL and MySQL cases, the held-out ones included, were also run on psql and PostgreSQL 17.12 and on mysql and MySQL 8.4.13 LTS: every case gave the same outcome as on 16.15 and 8.0.46. The mariadb client was not run.
+* Statement ends, comments, client commands and settings follow psql 16, mysql 8.0 and sqlite3 3.45. In stage 2.13 the PostgreSQL and MySQL cases, the held-out ones included, were also run on psql and PostgreSQL 17.12 and on mysql and MySQL 8.4.13 LTS: every case gave the same outcome as on 16.15 and 8.0.46. In stage 2.14 they gave the same outcomes again on the newer clients, and the MySQL cases were run on MariaDB 10.11.14 ([below](#where-a-statement-starts-stage-214)).
 
 ## MariaDB comments (stage 2.13)
 
-mysql 8.0 and 8.4 skip `/*M! ... */` as a comment; MariaDB runs its content, as MySQL runs `/*! ... */`. Up to stage 2.12, GhostDump read it as a comment, so a row inside passed in clear when the dump was loaded into MariaDB. Reading it as code is not safe either: in the case `/*M!100000 it's */ INSERT ...`, the quote opens a string for MariaDB but not for mysql, and read as code the `INSERT` after the comment leaked. No single reading fits both clients, so GhostDump now reads the content as code and, with rules, refuses a `/*M!` comment whose content opens a string, a quoted name or a comment, where the two clients part ways (`parser::tests::test_ambiguous_mariadb_comments_are_refused`). What mariadb-dump writes reads the same in both clients and is not refused: its first line, `/*M!999999\- enable the sandbox mode */`, holds the MariaDB client's `\-`, which turns on the sandbox mode and carries no data, and is accepted as a command the dump tools write.
+mysql 8.0 and 8.4 skip `/*M! ... */` as a comment; MariaDB runs its content, as MySQL runs `/*! ... */`. Up to stage 2.12, GhostDump read it as a comment, so a row inside passed in clear when the dump was loaded into MariaDB. Reading it as code is not safe either: in the case `/*M!100000 it's */ INSERT ...`, the quote opens a string for MariaDB but not for mysql, and read as code the `INSERT` after the comment leaked. No single reading fits both clients, so GhostDump now reads the content as code and, with rules, refuses a `/*M!` comment whose content opens a string, a quoted name or a comment, where the two clients part ways (`parser::tests::test_ambiguous_mariadb_comments_are_refused`). What mariadb-dump writes reads the same in both clients and is not refused. Its first line, `/*M!999999\- enable the sandbox mode */`, holds the MariaDB client's `\-`, which turns on the sandbox mode and carries no data. Stage 2.13 took that line for harmless without running a real mariadb-dump, and was wrong: it leaked the statement right after it (next section).
 
 | Cases | Leaks | Masked | Refused |
 | --- | --- | --- | --- |
@@ -136,3 +140,34 @@ mysql 8.0 and 8.4 skip `/*M! ... */` as a comment; MariaDB runs its content, as 
 | 42 held out, stages 2.12 and 2.13 | 0 | 20 | 22 |
 
 The one case that moved, `my mariadb comment with quote`, is the one above: masked before, now refused. The 30 real dumps give the same output. The check is done only between statements: a `/*M!` comment inside the rows of an `INSERT` is read as code but not checked, and no dump tool writes one there.
+
+## Where a statement starts (stage 2.14)
+
+A server older than the number of a `/*! ... */` comment skips the comment and starts the statement after it. GhostDump took the first word inside the comment for the statement's, so an `INSERT` that followed was read as part of it and passed in clear. mariadb-dump writes such a comment: since 10.11.9 and 11.4.3, its first line is `/*M!999999\- enable the sandbox mode */`. In the output of `mariadb-dump --compact --no-create-info --complete-insert`, read with `--dialect mysql`, the first `INSERT` came right after that line, and the build of stage 2.13 wrote its values in clear with exit status 0. The sandbox line was in no test, because no MariaDB client or dump tool had been run.
+
+What changed:
+
+* **The number 999999 belongs to no server**, so what follows a comment with it starts a statement of its own.
+* **After any other version comment that starts a statement, a run with rules stops if another statement follows**, since servers of different versions run different statements. mysqldump writes several version comments in one statement (`/*!50003 CREATE*/ /*!50017 DEFINER=...*/ /*!50003 TRIGGER ... */`), which is still read as one.
+* **A statement that starts with `--` and no space stops a run with rules**: the client of MariaDB 10.11 reads the line as a comment, and mysql 8.0 as code.
+
+`--starts` runs 22 cases of these forms, and `--mysql COMMAND` runs the MySQL cases of any set in another client:
+
+```bash
+python3 scripts/client_framing.py --starts --dialects mysql
+python3 scripts/client_framing.py --starts --dialects mysql --mysql "mariadb --socket=/path/to/socket"
+```
+
+| Cases | Client | Leaks | Masked | Refused |
+| --- | --- | --- | --- | --- |
+| 22 starts, stage 2.13 | mysql 8.0.46 | 11 | 8 | 3 |
+| 22 starts, stage 2.13 | mariadb 10.11.14 | 13 | 6 | 3 |
+| 22 starts, stage 2.14 | mysql 8.0.46 and 8.4.13, mariadb 10.11.14 | 0 | 7 | 15 |
+| 34 of the 73, stage 2.14 | mysql 8.0.46 and 8.4.13, mariadb 10.11.14 | 0 | 18 | 16 |
+| 14 of the 42 held out, stage 2.14 | mysql 8.0.46 and 8.4.13, mariadb 10.11.14 | 0 | 6 | 8 |
+
+Each client now loads a plain row first, and the script stops if the row is not stored: a client that could not connect stored nothing, and every case passed.
+
+## What no public dump tests (stage 2.14)
+
+The cases above are written by the authors of GhostDump. Since stage 2.14, the reading is tested first on the dumps of [public databases](public-dumps.md), and `scripts/dump_constructs.py` counts which of the constructs that move the end of a string, a comment or a statement appear in them. Eleven appear in none, and `--unseen` runs one case for each: 6 are masked and 5 refused, with the same outcome on the mysql and mariadb clients. The first paper's version does not leak in them either, but loses rows in 3. On the 6 of them for MySQL, written in mysqldump's layout (`python3 scripts/compare_tools.py framing --unseen`), myanon 0.8.9 and nxs-data-anonymizer 1.15.0 leak in 4 and anonymize-mysqldump 0.9.3 in 5.

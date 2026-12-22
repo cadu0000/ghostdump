@@ -44,7 +44,9 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 
 ### Fixed
 
-- MariaDB's `/*M! ... */` comments were read as comments, as mysql reads them, so a row inside passed in clear into MariaDB. Their content is now read as code, and with rules a `/*M!` comment that opens a string, a quoted name or a comment is refused, since mysql and MariaDB read what follows differently. The sandbox line mariadb-dump writes first is accepted.
+- MariaDB's `/*M! ... */` comments were read as comments, as mysql reads them, so a row inside passed in clear into MariaDB. Their content is now read as code, and with rules a `/*M!` comment that opens a string, a quoted name or a comment is refused, since mysql and MariaDB read what follows differently.
+- `DELETE FROM t` without a condition, which writes no value, stopped a run with rules on `t`; the public Sakila scripts for MySQL and SQLite start with it. A `DELETE` with a condition is still refused.
+- A dump whose only mark of its dialect is the first line of mariadb-dump (`--compact`) was refused until given `--dialect`.
 - Consistent noise named `rand`'s `StdRng`, whose algorithm may change between versions; it now names `ChaCha12Rng`, the same generator, so outputs are unchanged, and a known-answer test fixes them.
 
 - The same file as input and output was emptied before it was read, with exit status 0.
@@ -59,6 +61,8 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 ### Security
 
 - Values are masked from their bytes. They used to be decoded as UTF-8, so different values that are not valid UTF-8 got one `hmac` pseudonym (the `_binary` values of a mysqldump, LATIN1 text of a pg_dump); with rules, a dump in an encoding other than UTF-8 is now refused.
+- The first line that mariadb-dump writes since 10.11.9 and 11.4.3, `/*M!999999\- enable the sandbox mode */`, hid the statement right after it: read with `--dialect mysql`, the first `INSERT` of a `mariadb-dump --compact --no-create-info --complete-insert` passed in clear, with exit status 0. What follows a comment that no server runs now starts a statement of its own.
+- A `/*! ... */` comment with a version newer than the server's is skipped by that server, which runs what follows; GhostDump read the statement as the one inside the comment, and an `INSERT` after it could pass in clear. With rules, a comment that starts a statement and is followed by another now stops the run, and so does a statement that starts with `--` and no space, a comment for the mariadb client and code for mysql 8.0. Neither mysqldump nor mariadb-dump writes them.
 - With `mysqldump --databases`, rows name no schema and follow a `USE`; rules that named the schema did not apply, and the rows passed in clear.
 - 22 of 73 scripts written by hand leaked a stored value through psql, mysql or sqlite3: version comments, `--` without a space, sqlite3's `#` lines, client commands, and settings that change how strings are read. None leaks now. With rules, these now stop the run: statements that write to a table with rules in a form that cannot be masked (`UPDATE`, `INSERT ... SELECT`, `CREATE TABLE ... AS SELECT`), values written after the rows (`ON DUPLICATE KEY UPDATE`), settings that change how strings are read, and client commands that dump tools do not write.
 - With rules, a dump without the markers of its dialect was read as PostgreSQL, and a MySQL or SQLite dump could pass in clear: on the output of `mysqldump --compact --no-create-info --complete-insert --skip-quote-names`, a `\'` did not end a string where mysql ends it, and the names after it were written in clear with exit status 0. A masking run with rules now refuses such a dump and asks for `--dialect`; without rules, and in `check`, `init`, `estimate` and `persons`, which write no value of a row, the dialect is still guessed with a warning.
