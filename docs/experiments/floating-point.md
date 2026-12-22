@@ -60,6 +60,28 @@ Arms:
 2. **Rounding to `scale` closes the leak only when the grid is coarser than the floating-point spacing.** With `scale` 2 or 6, both distinguishers stay at the DP bound (within the margin), and the "decisive" outputs are coincidences: the reachability test does worse than LR on them. With `scale = 12`, finer than the spacing of doubles near 50,000 (about 7·10^-12), the output keeps the low-order bits and the leak is back (advantage 0.49).
 3. **The exact sampler does not leak at any scale tested.** Its outputs are integers in units of `scale`, with no floating-point step, so there is no sparse structure to exploit. Its LR advantage matches the bound, as it should for Laplace noise.
 
+## On the dumps the program writes (December 2026)
+
+The experiment above calls the samplers from inside. `scripts/float_attack.py` attacks from outside, on the dumps that two binaries write: the first paper's version (`3849e9e`), whose only sampler draws in `f64`, and the current one (`8754e87`). A column alternates 50,000.00 and 50,000.01, written with 2 to 12 decimals, and is masked with ε = 1 on a width of 100,000; the reachability test guesses the value of each row, 1,000,000 rows per line (95% margin of the advantage: ±0.0020).
+
+```bash
+python3 scripts/float_attack.py --first-paper path/to/first-paper/ghostdump --samples 1000000 --out float-attack.csv
+```
+
+| Decimals of the value | First paper's version: advantage (right answers) | Current version |
+|---|---|---|
+| 2 | 0.0006 (50.0%) | 0.0008 (50.0%) |
+| 6 | 0.0009 (50.0%) | −0.0006 (50.0%) |
+| 10 | 0.2212 (61.1%) | −0.0015 (49.9%) |
+| 12 | 0.8653 (93.3%) | rule refused: the bounds times 10^12 do not fit in 2^53 |
+| 50000 against 50000.5 | 1.0000 (100%) | does not apply: `scale` sets the decimals |
+
+* **The first paper's version was open to the attack only where values have many decimals.** It wrote as many decimals as the value had, so with 2 or 6 its rounding hid the low-order bits; with 12, the test is right for 93.3% of the rows, above the 73.1% (advantage 0.46) that ε = 1 allows for any two values.
+* **The number of decimals gave the value away by itself**: an output with a decimal place could only come from a value that had one. The current version takes the number of decimals from the rule.
+* The current version shows no advantage beyond the margin.
+
+Raw results: [bench-results/2026-12-float-attack.csv](../bench-results/2026-12-float-attack.csv).
+
 ## Consequences
 
 * The `f64` arm keeps its guarantee only if the output is rounded to a grid much coarser than the spacing of doubles at the output's magnitude. Since this experiment, GhostDump enforces it: with `mechanism = "f64"`, a rule whose `scale` is finer than 1024 doubles at |bound| + 10·b is rejected at startup (for the parameters above, at most 6 places). The exact sampler, the default, does not depend on it. Since stage 1.2 of the roadmap, `mechanism = "f64"` also runs only with the hidden option `--experimental-f64-sampler`; this experiment calls the samplers directly and does not need it.
