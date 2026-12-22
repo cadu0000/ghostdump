@@ -28,7 +28,13 @@ Mechanisms, each with its own run of the binary:
   of `--tables` tables of a run, and each run has its own secret, drawn from
   a seeded generator. Events as above.
 
-The runs are seeded, so the audit gives the same table every time.
+The runs are seeded, so the audit gives the same table every time. The
+combinations above are chosen to fit in a pipeline; `--all` adds the ones they
+leave out: the negative control of every mechanism, and 0.5 and 2 for the
+value outside the categories and for consistent noise.
+
+A value outside the categories may show at most ln(k e^ε / (e^ε + k − 1)),
+which is below ε, so its results are compared with that limit.
 
 The exit status is 1 when a mechanism run with its declared ε shows a
 violation, or when a negative control does not.
@@ -43,6 +49,7 @@ Only the Python standard library is used.
 
 import argparse
 import csv
+import itertools
 import math
 import os
 import random
@@ -232,34 +239,59 @@ def numeric_events(counts, scale):
     return events
 
 
+def answer_rule(k, epsilon):
+    listed = ", ".join(f'"c{i}"' for i in range(k))
+    return f'{{ name = "v", strategy = "randomized_response", epsilon = {epsilon!r}, categories = [{listed}] }}'
+
+
+def outside_limit(k, epsilon):
+    """The largest ln(P/P') between a category and a value that is none,
+    which becomes a uniform category."""
+    return math.log(k * math.exp(epsilon) / (math.exp(epsilon) + k - 1))
+
+
+def rest(args, workdir):
+    """The combinations that `audits` leaves out, with seeds of their own."""
+    n, seed = args.samples, 3026
+    for k in (2, 16):
+        seed += 1
+        counts = two_inputs(args.binary, workdir, answer_rule(k, CONTROL), "c0", "c1", n, seed)
+        events = [(counts[0][f"c{i}"], counts[1][f"c{i}"]) for i in range(k)]
+        yield "randomized_response", f"k = {k}, c0 against c1", 1.0, CONTROL, events
+    for epsilon, run_epsilon in ((0.5, 0.5), (1.0, CONTROL), (2.0, 2.0)):
+        seed += 1
+        counts = two_inputs(args.binary, workdir, answer_rule(5, run_epsilon), "outside", "c0", n, seed)
+        events = [(counts[0][f"c{i}"], counts[1][f"c{i}"]) for i in range(5)]
+        yield "randomized_response", "k = 5, outside against c0", epsilon, run_epsilon, events
+    for epsilon in (0.5, 2.0):
+        rule = (
+            f'{{ name = "v", strategy = "dp_laplace", epsilon = {epsilon!r}, '
+            f"bounds = [{float(LO)!r}, {float(HI)!r}], scale = 0, consistent = true }}"
+        )
+        seed += 1
+        counts = consistent_samples(args.binary, workdir, rule, n, args.tables, seed)
+        events = numeric_events(counts, math.ceil((HI - LO) / epsilon))
+        yield "dp_laplace, consistent", f"bounds [{LO}, {HI}], {LO} against {HI}", epsilon, epsilon, events
+
+
 def audits(args, workdir):
     """Yields one result per audited mechanism."""
     n = args.samples
     seed = 2026
     for k in (2, 5, 16):
         categories = [f"c{i}" for i in range(k)]
-        listed = ", ".join(f'"{c}"' for c in categories)
         for epsilon in (0.5, 1.0, 2.0):
             for run_epsilon, control in ((epsilon, False), (epsilon * CONTROL, True)):
                 if control and (k, epsilon) != (5, 1.0):
                     continue
-                rule = (
-                    f'{{ name = "v", strategy = "randomized_response", '
-                    f"epsilon = {run_epsilon!r}, categories = [{listed}] }}"
-                )
                 seed += 1
-                counts = two_inputs(args.binary, workdir, rule, "c0", "c1", n, seed)
+                counts = two_inputs(args.binary, workdir, answer_rule(k, run_epsilon), "c0", "c1", n, seed)
                 events = [(counts[0][c], counts[1][c]) for c in categories]
                 yield "randomized_response", f"k = {k}, c0 against c1", epsilon, run_epsilon, events
         if k == 5:
-            rule = (
-                f'{{ name = "v", strategy = "randomized_response", '
-                f"epsilon = 1.0, categories = [{listed}] }}"
-            )
             seed += 1
-            counts = two_inputs(args.binary, workdir, rule, "outside", "c0", n, seed)
+            counts = two_inputs(args.binary, workdir, answer_rule(k, 1.0), "outside", "c0", n, seed)
             events = [(counts[0][c], counts[1][c]) for c in categories]
-            # Its bound is ln(k e^ε / (e^ε + k − 1)), below ε.
             yield "randomized_response", "k = 5, outside against c0", 1.0, 1.0, events
 
     for epsilon in (0.5, 1.0, 2.0):
@@ -293,20 +325,24 @@ def main():
     )
     parser.add_argument("--samples", type=int, default=1_000_000, help="values per input")
     parser.add_argument("--tables", type=int, default=1_000, help="consistent noise: tables per run")
+    parser.add_argument("--all", action="store_true", help="audit the combinations left out of the pipeline too")
     parser.add_argument("--out", help="a CSV of the results")
     args = parser.parse_args()
 
     results = []
     failures = 0
-    print("| Mechanism | Inputs | Declared ε | Run with ε | Samples per input | Events × orders | ε_lower (95%) | Verdict |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("| Mechanism | Inputs | Declared ε | Limit | Run with ε | Samples per input | Events × orders | ε_lower (95%) "
+          "| Verdict |")
+    print("|---|---|---|---|---|---|---|---|---|")
     with tempfile.TemporaryDirectory() as tmp:
-        for mechanism, inputs, declared, ran, events in audits(args, Path(tmp)):
+        chosen = itertools.chain(audits(args, Path(tmp)), rest(args, Path(tmp)) if args.all else ())
+        for mechanism, inputs, declared, ran, events in chosen:
             n = args.samples
             if mechanism == "dp_laplace, consistent":
                 n = math.ceil(args.samples / args.tables) * args.tables
             bound, pairs = epsilon_lower(events, n, ALPHA)
-            verdict = "violation" if bound > declared else "no violation"
+            limit = outside_limit(5, declared) if "outside" in inputs else declared
+            verdict = "violation" if bound > limit else "no violation"
             if (verdict == "violation") != (ran > declared):
                 failures += 1
             results.append(
@@ -314,6 +350,7 @@ def main():
                     "mechanism": mechanism,
                     "inputs": inputs,
                     "declared_epsilon": declared,
+                    "limit": f"{limit:.4f}",
                     "run_epsilon": ran,
                     "samples_per_input": n,
                     "comparisons": pairs,
@@ -322,7 +359,7 @@ def main():
                 }
             )
             print(
-                f"| `{mechanism}` | {inputs} | {declared:g} | {ran:g} | {n:,} | {pairs:,} "
+                f"| `{mechanism}` | {inputs} | {declared:g} | {limit:.4g} | {ran:g} | {n:,} | {pairs:,} "
                 f"| {bound:.4f} | {verdict} |",
                 flush=True,
             )
