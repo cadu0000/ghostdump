@@ -62,4 +62,4 @@ So a masked dump keeps its structure, but loads and joins only where each rule's
 
 ## Public databases (stage 2.14)
 
-The schema above is ours. `scripts/public_loading.py` asks the same question of databases that others publish, with their own keys and constraints: with rules that fit each column, the masked dumps of 15 of them load every row and keep every match of every foreign key ([public databases](public-dumps.md#loading-with-rules-that-fit)).
+The schema above is ours. `scripts/public_loading.py` asks the same question of databases that others publish, with their own keys and constraints: with rules that fit each column, the masked dumps of 20 pairs of a database and a DBMS load every row and keep every match of every foreign key ([public databases](public-dumps.md#loading-with-rules-that-fit)).
