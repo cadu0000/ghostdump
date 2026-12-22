@@ -19,6 +19,7 @@ A useful first step would be analytical: compute the amplified ε for windows of
 ## Other directions
 
 * **Chunked parser (task CHK).** With `--threads`, masking runs beside the parser, and with three threads every rule set runs at 93–104% of the speed of a copy without rules (see [benchmarks](benchmarks.md#parallel-masking)). The parser, on the reading thread, is now the bottleneck of every run, so a faster parser is the next step for throughput. Parsing on several threads would also need safe cut points: a chunk can start inside a string literal or a dollar-quoted body.
+* **A place for the values outside the categories.** `randomized_response` replaces a value that is not in its list by a uniform category, and counts it. Adding the value to the list while the dump is read would break the guarantee: the list would depend on the data, so a category that a single person has would show that this person is in the dump, and the rows already written would have used another k. Two ways keep it: a rule that declares an "other" category, to which unlisted values are mapped before the draw, so that the mechanism runs over k + 1 declared categories; or a list read from the schema in the dump, an `ENUM` or a `CHECK (column IN (...))`, which comes before the rows and does not depend on them.
 * **Real data (ACS PUMS).** The utility evaluation uses synthetic data with known distributions. A converter from ACS PUMS (folktables) to SQL dumps was planned but needs access to census.gov, which the development environment did not have.
 
 ## References
