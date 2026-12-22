@@ -275,8 +275,9 @@ impl UniqueValue {
 
     /// A CPF or CNPJ: its base digits, ranked among the bases whose digits
     /// are not all equal, are permuted, and the check digits computed
-    /// again. The output keeps the layout of the input. `unquoted`: the value
-    /// came as a number, without quotes, from a numeric column.
+    /// again. The output keeps the layout of the input. A number whose check
+    /// digits are wrong is not one. `unquoted`: the value came as a number,
+    /// without quotes, from a numeric column.
     fn document(
         &self,
         key: &HmacKey,
@@ -295,7 +296,13 @@ impl UniqueValue {
         if digits.len() != total {
             return None;
         }
-        let base = number(&digits[..base_digits]);
+        let (base, check) = digits.split_at(base_digits);
+        if check != check_digits(base) {
+            // Only the base is permuted: this value would get the pseudonym
+            // of the document with the right check digits.
+            return None;
+        }
+        let base = number(base);
         let index = rank_without_repdigits(base, base_digits)?;
         let size = 10u128.pow(base_digits as u32) - 10;
         let purpose = [b"unique document".as_slice(), &[base_digits as u8]].concat();
@@ -588,6 +595,16 @@ mod tests {
         let (repdigit, unmapped) = apply(UniqueKind::Cpf, "111.111.111-11");
         assert_eq!(unmapped, 1);
         assert!(cpf_cnpj::cpf::validate(&repdigit), "{repdigit}");
+        // The check digits are wrong: not the pseudonym of 123.456.789-09.
+        let (right, unmapped) = apply(UniqueKind::Cpf, "123.456.789-09");
+        assert_eq!(unmapped, 0);
+        let (wrong, unmapped) = apply(UniqueKind::Cpf, "123.456.789-00");
+        assert_eq!(unmapped, 1);
+        assert!(cpf_cnpj::cpf::validate(&wrong), "{wrong}");
+        assert_ne!(digits(wrong.as_bytes()), digits(right.as_bytes()));
+        let (cnpj, unmapped) = apply(UniqueKind::Cnpj, "11.222.333/0001-00");
+        assert_eq!(unmapped, 1);
+        assert!(cpf_cnpj::cnpj::validate(&cnpj), "{cnpj}");
         let (ip, unmapped) = apply(UniqueKind::Ipv4, "::1");
         assert_eq!(unmapped, 1);
         assert!(ip.parse::<std::net::Ipv4Addr>().is_ok(), "{ip}");

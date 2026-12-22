@@ -47,6 +47,7 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 - MariaDB's `/*M! ... */` comments were read as comments, as mysql reads them, so a row inside passed in clear into MariaDB. Their content is now read as code, and with rules a `/*M!` comment that opens a string, a quoted name or a comment is refused, since mysql and MariaDB read what follows differently.
 - `DELETE FROM t` without a condition, which writes no value, stopped a run with rules on `t`; the public Sakila scripts for MySQL and SQLite start with it. A `DELETE` with a condition is still refused.
 - A dump whose only mark of its dialect is the first line of mariadb-dump (`--compact`) was refused until given `--dialect`.
+- With `unique = true`, a CPF or CNPJ with wrong check digits got the pseudonym of the document with the right ones, with no warning, so two values became one. It now gets a value from a keyed hash and is counted in the warning.
 - Consistent noise named `rand`'s `StdRng`, whose algorithm may change between versions; it now names `ChaCha12Rng`, the same generator, so outputs are unchanged, and a known-answer test fixes them.
 
 - The same file as input and output was emptied before it was read, with exit status 0.
