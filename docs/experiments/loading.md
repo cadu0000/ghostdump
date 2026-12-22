@@ -59,3 +59,7 @@ The first 2,000 inputs are those of the larger runs, which use the same seed. Th
 * **With rules that fit each column, every row loads and every join holds**, in the three databases, with integer and with text keys, and the client reports no error. `permutation` keeps integer keys integers of their type, distinct, and equal wherever they were equal, so the 6,000 orders find their users; `unique = true` gives 2,000 distinct e-mail addresses for 2,000 users.
 
 So a masked dump keeps its structure, but loads and joins only where each rule's output fits its column: `hmac` needs a text column of 64 characters or more, and `permutation` an integer one; `dp_laplace` needs `clamp_output` where a constraint bounds the column; and a `UNIQUE` column needs `unique = true`, or a generator whose values are far more than the square of its rows, which rules out `faker_email` beyond about a hundred rows and `cpf` from tens of thousands. See [limitations](../limitations.md).
+
+## Public databases (stage 2.14)
+
+The schema above is ours. `scripts/public_loading.py` asks the same question of databases that others publish, with their own keys and constraints: with rules that fit each column, the masked dumps of 15 of them load every row and keep every match of every foreign key ([public databases](public-dumps.md#loading-with-rules-that-fit)).

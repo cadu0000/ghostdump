@@ -1,0 +1,31 @@
+dbms,database,rules,columns_with_rules,tables,rows,rows_loaded,foreign_keys,matches,matches_loaded,load_errors
+postgres,sakila,first paper,22,11,32696,0,17,64188,0,6
+postgres,sakila,fitted,22,11,32696,32696,17,64188,64188,0
+postgres,chinook,first paper,9,3,479,0,3,478,0,4
+postgres,chinook,fitted,9,3,479,479,3,478,478,0
+postgres,dellstore,first paper,9,3,92350,0,2,72350,0,4
+postgres,dellstore,fitted,9,3,92350,92350,2,72350,72350,0
+postgres,adventureworks,first paper,31,23,217111,19118,25,155803,0,26
+postgres,adventureworks,fitted,31,23,217111,217111,25,155803,155803,0
+mysql,sakila,first paper,10,5,32696,32097,5,64188,32095,1
+mysql,sakila,fitted,10,5,32696,32696,5,64188,64188,0
+mysql,chinook,first paper,9,3,479,412,3,478,0,2
+mysql,chinook,fitted,9,3,479,479,3,478,478,0
+mysql,northwind,first paper,9,5,115,77,4,122,0,2
+mysql,northwind,fitted,9,5,115,115,4,122,122,0
+mysql,employees,first paper,7,5,3919006,0,4,3618982,0,167
+mysql,employees,fitted,7,5,3919006,3919006,4,3618982,3618982,0
+mariadb,sakila,first paper,10,5,32696,32097,5,64188,32095,1
+mariadb,sakila,fitted,10,5,32696,32696,5,64188,64188,0
+mariadb,chinook,first paper,9,3,479,412,3,478,0,2
+mariadb,chinook,fitted,9,3,479,479,3,478,478,0
+mariadb,northwind,first paper,9,5,115,77,4,122,0,2
+mariadb,northwind,fitted,9,5,115,115,4,122,122,0
+mariadb,employees,first paper,7,5,3919006,0,4,3618982,0,167
+mariadb,employees,fitted,7,5,3919006,3919006,4,3618982,3618982,0
+sqlite,sakila,first paper,10,5,32696,32095,5,64188,0,601
+sqlite,sakila,fitted,10,5,32696,32696,5,64188,64188,0
+sqlite,chinook,first paper,9,3,479,412,3,478,0,67
+sqlite,chinook,fitted,9,3,479,479,3,478,478,0
+sqlite,northwind,first paper,9,5,981,972,5,1717,830,9
+sqlite,northwind,fitted,9,5,981,981,5,1717,1717,0

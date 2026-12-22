@@ -63,3 +63,7 @@ Times are medians of 5 runs, with the fastest and the slowest in brackets; memor
 * The real dumps are small and come from three databases; the edge cases are written by hand. Other schemas or options may change the results of any tool.
 * Each tool got its rules from us; a rule written differently, such as a table name matched by a pattern, may change what it masks.
 * The comparison is on reading and cost, not on what the masked values keep: the tools offer different strategies, and only GhostDump offers differential privacy.
+
+## Public databases (stage 2.14)
+
+The real dumps above hold made-up values that we wrote. The same four tools, at their latest releases on 22 December 2026, and the first paper's version were run on the dumps of [public databases](public-dumps.md#other-tools), in every layout of pg_dump and mysqldump.
