@@ -12,6 +12,10 @@ pub enum ValueEvent {
     Passthrough(u8),
     /// A row grew past the size limit without ending.
     RowTooLarge,
+    /// The version comment that the statement started in (`/*!40000 INSERT
+    /// ... */`) closed before the statement ended, and something other than
+    /// its `;` follows, found while client commands are refused.
+    AmbiguousComment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,6 +30,10 @@ enum RowPhase {
     /// until the `;` so that the whole footer can be checked before it is
     /// written.
     Trailer,
+    /// VALUES: after the `*/` of the version comment that the statement
+    /// started in. A server that skips the comment runs what follows, so only
+    /// the `;` may come.
+    Closed,
     /// COPY: on the rest of the `COPY ... FROM stdin;` line, which holds no data.
     CopyCommandLine,
     /// COPY: data lines, until the `\.` line.
@@ -40,6 +48,7 @@ pub struct ValueState {
     phase: RowPhase,
     lexer: Lexer,
     max_row_bytes: usize,
+    refuse_ambiguity: bool,
 }
 
 impl ValueState {
@@ -54,7 +63,15 @@ impl ValueState {
                 InsertFormat::Copy => RowPhase::CopyCommandLine,
             },
             lexer: Lexer::new(dialect),
+            refuse_ambiguity: false,
         }
+    }
+
+    /// Reports what follows the version comment that the statement started
+    /// in, instead of passing it through.
+    pub fn refusing_ambiguity(mut self, refuse: bool) -> Self {
+        self.refuse_ambiguity = refuse;
+        self
     }
 
     /// Takes the byte that followed `VALUES`. Returns true when it opened the
@@ -144,6 +161,12 @@ impl ValueState {
                         return ValueEvent::TupleComplete(std::mem::take(&mut self.tuple_buffer));
                     }
                     self.phase = RowPhase::InRow(depth - 1);
+                } else if is_code
+                    && byte == b'/'
+                    && self.lexer.take_stray_close()
+                    && self.refuse_ambiguity
+                {
+                    return ValueEvent::AmbiguousComment;
                 }
                 ValueEvent::Continue
             }
@@ -164,10 +187,17 @@ impl ValueState {
             RowPhase::BeforeRow | RowPhase::AfterRow if is_separator(byte, class) => {
                 ValueEvent::Passthrough(byte)
             }
+            RowPhase::Closed if self.refuse_ambiguity && !is_separator(byte, class) => {
+                ValueEvent::AmbiguousComment
+            }
             // Anything other than whitespace or a comment ends the list of
             // rows: `ON CONFLICT (id) DO NOTHING` must not be read as a row.
-            RowPhase::BeforeRow | RowPhase::AfterRow | RowPhase::Trailer => {
-                self.phase = RowPhase::Trailer;
+            RowPhase::BeforeRow | RowPhase::AfterRow | RowPhase::Trailer | RowPhase::Closed => {
+                if self.lexer.take_stray_close() {
+                    self.phase = RowPhase::Closed;
+                } else if self.phase != RowPhase::Closed {
+                    self.phase = RowPhase::Trailer;
+                }
                 self.trailer.push(byte);
                 if self.trailer.len() > self.max_row_bytes {
                     return ValueEvent::RowTooLarge;

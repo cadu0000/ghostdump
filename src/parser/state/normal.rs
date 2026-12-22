@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 
 use super::framer::Framer;
 use super::{DataKeyword, Remainder, SqlDialect, is_separator};
+use crate::parser::Ambiguity;
 use crate::parser::lexer::{ByteClass, Lexer, is_ident_byte};
 
 pub enum NormalEvent {
@@ -32,9 +33,9 @@ pub enum NormalEvent {
     /// `\g` or `source`, sqlite3 `.print`), found while such commands are
     /// refused.
     ClientCommand(Vec<u8>),
-    /// A MariaDB `/*M! ... */` comment that opens a string, a quoted name or
-    /// a comment, found while client commands are refused.
-    AmbiguousComment,
+    /// A comment that clients or servers read in different ways, found while
+    /// client commands are refused.
+    AmbiguousComment(Ambiguity),
 }
 
 /// Longest client command name kept for messages.
@@ -169,6 +170,13 @@ pub struct NormalState {
     refuse_commands: bool,
     /// MySQL `USE`: the mysql client also ends it at the end of its line.
     ends_at_line_end: bool,
+    /// MySQL: the statement starts inside a `/*! ... */` comment.
+    starts_in_version: bool,
+    /// MySQL: that comment has closed, so for a server older than its
+    /// version, which skips it, the statement starts at the next word.
+    starts_again: bool,
+    /// MySQL: how many `-` in a row start the statement.
+    dashes: usize,
 }
 
 enum Outcome {
@@ -180,8 +188,8 @@ enum Outcome {
     End,
     /// A client command, given as written, to be refused.
     Refuse(Vec<u8>),
-    /// A MariaDB comment that mysql and MariaDB read differently.
-    Ambiguous,
+    /// A comment that clients or servers read in different ways.
+    Ambiguous(Ambiguity),
 }
 
 impl NormalState {
@@ -203,6 +211,9 @@ impl NormalState {
             command: None,
             refuse_commands: false,
             ends_at_line_end: false,
+            starts_in_version: false,
+            starts_again: false,
+            dashes: 0,
         }
     }
 
@@ -234,7 +245,9 @@ impl NormalState {
 
         match self.advance(byte) {
             Some(Outcome::Refuse(command)) => return NormalEvent::ClientCommand(command),
-            Some(Outcome::Ambiguous) => return NormalEvent::AmbiguousComment,
+            Some(Outcome::Ambiguous(ambiguity)) => {
+                return NormalEvent::AmbiguousComment(ambiguity);
+            }
             Some(Outcome::Data(keyword, len)) => {
                 let start = self.pending.len() - len - 1;
                 return NormalEvent::StartInsertHeader {
@@ -356,7 +369,7 @@ impl NormalState {
 
         let class = self.lexer.feed(byte);
         if self.lexer.take_ambiguous() && self.refuse_commands {
-            return Some(Outcome::Ambiguous);
+            return Some(Outcome::Ambiguous(Ambiguity::MariadbComment));
         }
         let in_word = class == ByteClass::Code && is_ident_byte(byte);
         let mut held_from = None;
@@ -381,9 +394,19 @@ impl NormalState {
 
         if !in_word && let Some(word) = self.word.take() {
             self.framer.word(&word);
-            if self.phase == StatementPhase::FirstWord {
+            let first = (self.phase == StatementPhase::FirstWord).then(|| {
                 self.phase = StatementPhase::Body;
-                match self.first_word(&word, byte, class) {
+                self.first_word(&word, byte, class)
+            });
+            if self.starts_again {
+                // A server that skips the comment before this word runs a
+                // statement that starts with it.
+                let plain = matches!(first, None | Some(FirstWord::Handle(Handling::Stream)));
+                if self.refuse_commands && !plain {
+                    return Some(Outcome::Ambiguous(Ambiguity::VersionComment));
+                }
+            } else if let Some(first) = first {
+                match first {
                     FirstWord::Data(keyword) => return Some(Outcome::Data(keyword, word.len)),
                     FirstWord::Delimiter => {
                         self.phase = StatementPhase::DelimiterLine;
@@ -403,14 +426,19 @@ impl NormalState {
                         self.ends_at_line_end = self.dialect == SqlDialect::Mysql && word.is("use");
                     }
                 }
-            } else if self.handling == Handling::AfterCreate {
+            }
+            if self.handling == Handling::AfterCreate && held_from.is_none() {
                 self.handling = after_create(&word);
             }
         }
 
         if in_word {
             self.word.get_or_insert_with(Word::default).push(byte);
-        } else if self.handling == Handling::AfterCreate && !is_separator(byte, class) {
+        } else if self.handling == Handling::AfterCreate
+            && !is_separator(byte, class)
+            // The `*/` of `/*!50003 CREATE*/`.
+            && !(byte == b'*' && self.lexer.in_version_comment())
+        {
             // `CREATE (` or `CREATE "x"`: not a table.
             self.handling = Handling::Stream;
             held_from = None;
@@ -419,24 +447,44 @@ impl NormalState {
         match self.phase {
             StatementPhase::Start => {
                 self.phase = self.after_start(byte, class, at_line_start);
+                self.dashes = usize::from(byte == b'-');
                 if self.phase == StatementPhase::MetaCommand && byte != b'#' {
                     self.command = Some(vec![byte]);
                 }
             }
             StatementPhase::MaybeComment => {
-                self.phase = if matches!(class, ByteClass::CommentStart | ByteClass::VersionEnd) {
+                self.phase = if matches!(class, ByteClass::CommentStart | ByteClass::VersionEnd)
+                    || self.lexer.take_stray_close()
+                {
                     StatementPhase::Start
                 } else if class == ByteClass::Code
                     && byte == b'-'
                     && self.dialect == SqlDialect::Mysql
                 {
                     // MySQL: `--` opens a comment only if a space follows.
+                    self.dashes += 1;
                     StatementPhase::MaybeComment
+                } else if self.dashes >= 2 && self.refuse_commands {
+                    // The MariaDB client also reads a comment without one
+                    // here, at the start of a statement.
+                    return Some(Outcome::Ambiguous(Ambiguity::BareDashes));
                 } else {
                     StatementPhase::Body
                 };
             }
             _ => {}
+        }
+        if statement_start && matches!(self.phase, StatementPhase::FirstWord | StatementPhase::Body)
+        {
+            self.starts_in_version = self.lexer.in_version_comment();
+        }
+        if class == ByteClass::VersionEnd && std::mem::take(&mut self.starts_in_version) {
+            self.phase = StatementPhase::Start;
+            // mariadb-dump's sandbox line, which no server runs, leaves
+            // nothing of the statement; any other comment may have run.
+            if self.handling != Handling::Stream || !self.lexer.no_server_runs_comment() {
+                self.starts_again = true;
+            }
         }
 
         let line_end = self.ends_at_line_end && byte == b'\n' && class != ByteClass::Literal;
@@ -444,6 +492,9 @@ impl NormalState {
             self.framer.reset();
             self.phase = StatementPhase::Start;
             self.ends_at_line_end = false;
+            self.starts_in_version = false;
+            self.starts_again = false;
+            self.lexer.take_stray_close();
             // A delimiter made of letters (`DELIMITER $$`) can end a statement
             // inside a word: what follows starts a new one.
             self.word = None;
@@ -594,9 +645,10 @@ fn dump_tool_command(dialect: SqlDialect, command: &[u8], end: u8) -> bool {
             ) || (command == b"\\encoding SQL_ASCII" && matches!(end, b'\n' | b'\r'))
         }
         // mariadb-dump starts its output with `/*M!999999\- enable the
-        // sandbox mode */`: the MariaDB client's `\-` turns on sandbox mode,
-        // which forbids the commands that read files or run programs. It
-        // carries no data.
+        // sandbox mode */`, or `/*!999999\- ... */` in the first releases
+        // that had it (10.11.8, 11.4.2): the MariaDB client's `\-` turns on
+        // sandbox mode, which forbids the commands that read files or run
+        // programs. It carries no data.
         SqlDialect::Mysql => command == b"\\-",
         SqlDialect::Sqlite => false,
     }

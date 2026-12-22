@@ -42,6 +42,10 @@ enum LexState {
     DollarQuoted,
 }
 
+/// The number of a version comment that no server runs: it would take a
+/// version 99.99.99.
+const NEVER_RUN: u32 = 999_999;
+
 /// Longest dollar-quote tag accepted (PostgreSQL's identifier length limit).
 const MAX_DOLLAR_TAG: usize = 63;
 
@@ -60,6 +64,11 @@ pub struct Lexer {
     comment_first: bool,
     /// MySQL: inside a `/*! ... */` comment, whose content is code.
     version_comment: bool,
+    /// MySQL: the number of the last version comment (`/*!40101 ... */`).
+    version: u32,
+    /// MySQL: a `*/` in code closed a version comment opened before this
+    /// lexer started.
+    stray_close: bool,
     /// MySQL: the comment opened with `/*M`, which MariaDB's `/*M!` continues.
     mariadb_marker: bool,
     /// MySQL: the current version comment is MariaDB's `/*M! ... */`.
@@ -87,6 +96,8 @@ impl Lexer {
             comment_prev: 0,
             comment_first: false,
             version_comment: false,
+            version: 0,
+            stray_close: false,
             mariadb_marker: false,
             mariadb_comment: false,
             ambiguous: false,
@@ -139,6 +150,8 @@ impl Lexer {
             LexState::BlockComment => self.block_comment_byte(byte),
             LexState::VersionNumber => {
                 if byte.is_ascii_digit() {
+                    let digit = u32::from(byte - b'0');
+                    self.version = self.version.saturating_mul(10).saturating_add(digit);
                     return ByteClass::Comment;
                 }
                 self.version_comment = true;
@@ -157,12 +170,33 @@ impl Lexer {
         matches!(self.state, LexState::Quoted(_) | LexState::DollarQuoted)
     }
 
+    /// MySQL: whether the last byte fed is in a `/*! ... */` or `/*M! ... */`
+    /// comment, whose content is code.
+    pub fn in_version_comment(&self) -> bool {
+        self.version_comment
+    }
+
+    /// MySQL: whether no server runs the last version comment. mariadb-dump
+    /// gives its sandbox line the number of a version 99.99.99.
+    pub fn no_server_runs_comment(&self) -> bool {
+        self.version == NEVER_RUN
+    }
+
+    /// MySQL: whether a `*/` read since the last call closed a version
+    /// comment that was open when this lexer started.
+    pub fn take_stray_close(&mut self) -> bool {
+        std::mem::take(&mut self.stray_close)
+    }
+
     fn code_byte(&mut self, byte: u8) -> ByteClass {
-        if self.version_comment && byte == b'/' && self.prev == b'*' {
-            self.version_comment = false;
-            self.mariadb_comment = false;
-            self.back_to_code(0);
-            return ByteClass::VersionEnd;
+        if byte == b'/' && self.prev == b'*' && self.dialect == SqlDialect::Mysql {
+            if self.version_comment {
+                self.version_comment = false;
+                self.mariadb_comment = false;
+                self.back_to_code(0);
+                return ByteClass::VersionEnd;
+            }
+            self.stray_close = true;
         }
         let class = match byte {
             b'-' if self.prev == b'-' && self.dialect == SqlDialect::Mysql => {
@@ -251,6 +285,7 @@ impl Lexer {
         let mysql = self.dialect == SqlDialect::Mysql && !self.version_comment;
         if (first || mariadb) && byte == b'!' && mysql {
             self.mariadb_comment = mariadb;
+            self.version = 0;
             // MySQL runs what follows `/*!` (`/*!40101 SET NAMES utf8mb4 */`),
             // and the mysql client ends statements inside it, so after the
             // version number it is code. MariaDB runs what follows `/*M!`

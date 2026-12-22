@@ -36,11 +36,45 @@ pub enum ParseError {
         /// The name of the command, as the dump writes it.
         command: String,
     },
+    /// A comment that clients or servers read in different ways, while
+    /// client commands are refused: what follows it could pass in clear for
+    /// one of them.
+    AmbiguousComment(Ambiguity),
+}
+
+/// Why clients or servers read a comment, and what follows it, in different
+/// ways. mysqldump and mariadb-dump write none of these.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Ambiguity {
     /// A MariaDB `/*M! ... */` comment whose content opens a string, a
-    /// quoted name or a comment, while client commands are refused: mysql
-    /// skips the content and MariaDB runs it, so the two clients read the
-    /// rest of the dump differently.
-    AmbiguousComment,
+    /// quoted name or a comment: mysql skips the content and MariaDB runs it.
+    MariadbComment,
+    /// A `/*! ... */` comment that starts a statement and is followed by the
+    /// start of another: a server older than the comment's version skips the
+    /// comment and runs what follows.
+    VersionComment,
+    /// `--` with no space after it, at the start of a statement: a comment
+    /// for the MariaDB client, and code for mysql 8.0.
+    BareDashes,
+}
+
+impl fmt::Display for Ambiguity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Ambiguity::MariadbComment => {
+                "a MariaDB `/*M! ... */` comment that opens a string, a quoted name or a \
+                 comment: mysql skips its content and MariaDB runs it"
+            }
+            Ambiguity::VersionComment => {
+                "a `/*! ... */` comment followed by the start of another statement: a server \
+                 older than the comment's version skips the comment and runs what follows"
+            }
+            Ambiguity::BareDashes => {
+                "a statement that starts with `--` and no space: the MariaDB client reads a \
+                 comment, and mysql reads code"
+            }
+        })
+    }
 }
 
 impl fmt::Display for ParseError {
@@ -58,12 +92,10 @@ impl fmt::Display for ParseError {
                  read (variables, other files, another delimiter). Remove it, or run \
                  without rules"
             ),
-            ParseError::AmbiguousComment => write!(
+            ParseError::AmbiguousComment(ambiguity) => write!(
                 f,
-                "the dump has a MariaDB `/*M! ... */` comment that opens a string, a quoted \
-                 name or a comment: mysql skips its content and MariaDB runs it, so the two \
-                 clients read what follows differently, and a value could pass in clear for \
-                 one of them. Remove the comment, or run without rules"
+                "the dump has {ambiguity}. They read what follows differently, so a value \
+                 could pass in clear for one of them. Remove the comment, or run without rules"
             ),
         }
     }
@@ -190,8 +222,8 @@ impl SqlParser {
                         command: String::from_utf8_lossy(&command).into_owned(),
                     }))
                 }
-                NormalEvent::AmbiguousComment => {
-                    Some(SqlEvent::Error(ParseError::AmbiguousComment))
+                NormalEvent::AmbiguousComment(ambiguity) => {
+                    Some(SqlEvent::Error(ParseError::AmbiguousComment(ambiguity)))
                 }
             },
             State::InsertHeader(header_state) => match header_state.process_byte(byte) {
@@ -201,7 +233,8 @@ impl SqlParser {
                     carry,
                     opaque,
                 } => {
-                    let mut v_state = ValueState::new(self.dialect, format, self.max_row_bytes);
+                    let mut v_state = ValueState::new(self.dialect, format, self.max_row_bytes)
+                        .refusing_ambiguity(self.refuse_commands);
                     if let Some(carry) = carry
                         && !v_state.take_carry(carry)
                     {
@@ -231,6 +264,9 @@ impl SqlParser {
                 }
                 ValueEvent::Passthrough(byte) => Some(SqlEvent::DefaultStatement(byte)),
                 ValueEvent::RowTooLarge => Some(self.too_large()),
+                ValueEvent::AmbiguousComment => Some(SqlEvent::Error(
+                    ParseError::AmbiguousComment(Ambiguity::VersionComment),
+                )),
                 ValueEvent::Continue => None,
             },
         }
@@ -768,7 +804,9 @@ mod tests {
             sql.iter().any(|&byte| {
                 matches!(
                     parser.handle_byte(byte),
-                    Some(SqlEvent::Error(ParseError::AmbiguousComment))
+                    Some(SqlEvent::Error(ParseError::AmbiguousComment(
+                        Ambiguity::MariadbComment
+                    )))
                 )
             })
         };
@@ -790,6 +828,118 @@ mod tests {
             b"/*M!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY */;\n",
             true
         ));
+    }
+
+    /// Why the parser stops at `sql`, a MySQL dump read with rules; `None`
+    /// when it reads it to the end.
+    fn ambiguity(sql: &str) -> Option<Ambiguity> {
+        let mut parser = SqlParser::new(SqlDialect::Mysql).refusing_client_commands(true);
+        sql.bytes().find_map(|byte| match parser.handle_byte(byte) {
+            Some(SqlEvent::Error(ParseError::AmbiguousComment(ambiguity))) => Some(ambiguity),
+            Some(SqlEvent::Error(e)) => panic!("{sql}: {e}"),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn test_the_sandbox_line_of_mariadb_dump_starts_no_statement() {
+        // MariaDB 10.11.9 and later, and 10.11.8.
+        for line in [
+            "/*M!999999\\- enable the sandbox mode */ \n",
+            "/*!999999\\- enable the sandbox mode */ \n",
+        ] {
+            for insert in ["INSERT INTO", "/*!40000 INSERT INTO", "REPLACE INTO"] {
+                let sql = format!("{line}{insert} users (name) VALUES ('x') */;\n");
+                assert_eq!(ambiguity(&sql), None, "{sql}");
+                assert!(opens_data_block(SqlDialect::Mysql, sql.as_bytes()), "{sql}");
+            }
+            // The statement after it is held whole, to be checked.
+            let sql = format!("{line}/*!40101 SET NAMES utf8mb4 */;\n");
+            let (statements, _) = held(SqlDialect::Mysql, sql.as_bytes());
+            assert_eq!(statements, ["SET NAMES utf8mb4 */;"]);
+        }
+    }
+
+    #[test]
+    fn test_a_statement_after_a_version_comment_is_refused() {
+        // A server older than the comment skips it and runs the INSERT.
+        let insert = "INSERT INTO users (name) VALUES ('x');\n";
+        for before in [
+            "/*!99999 foo */ ",
+            "/*!99999 foo */ /*!40000 ",
+            "/*!99999 foo */ /*!99999 bar */ ",
+            "/*!99999 ( */ ",
+            "/*!99999 'a' */ ",
+            "/*!99999 COMMIT */ ",
+            "/*!99999 CREATE */ ",
+            "/*!99999 SET x = 1 */ ",
+            "/*!99999 SELECT 1; foo */ ",
+            "/*!999999 SET x = 1 */ ",
+            "/*M!110000 COMMIT */ ",
+            "/*!99999 INSERT INTO logs VALUES (1) */ ",
+            "/*!99999 INSERT INTO logs VALUES (1), */ ",
+            "/*!99999 INSERT INTO logs VALUES */ ",
+            "/*!99999 INSERT INTO logs VALUES (1, */ ",
+        ] {
+            let sql = format!("{before}{insert}");
+            assert_eq!(ambiguity(&sql), Some(Ambiguity::VersionComment), "{sql}");
+        }
+        // A table made by a query is held whole, as without the comment.
+        let (statements, _) = held(
+            SqlDialect::Mysql,
+            b"/*!40000 CREATE*/ TABLE users AS SELECT 'x' AS name;\n",
+        );
+        assert_eq!(statements, ["CREATE*/ TABLE users AS SELECT 'x' AS name;"]);
+    }
+
+    #[test]
+    fn test_version_comments_of_dump_tools_are_not_refused() {
+        let insert = "INSERT INTO users (name) VALUES ('x');\n";
+        for before in [
+            "/*!40101 SET NAMES utf8mb4 */;\n",
+            "/*!40000 ALTER TABLE `users` DISABLE KEYS */;\n",
+            "/*!50003 SET sql_mode = '' */ ;\nDELIMITER ;;\n\
+             /*!50003 CREATE*/ /*!50017 DEFINER=`a`@`b`*/ /*!50003 TRIGGER t AFTER INSERT \
+             ON users FOR EACH ROW BEGIN INSERT INTO logs VALUES (1); END */;;\nDELIMITER ;\n",
+            "/*!50001 CREATE ALGORITHM=UNDEFINED */\n/*!50013 DEFINER=`a`@`b` SQL SECURITY \
+             DEFINER */\n/*!50001 VIEW `v` AS select 1 AS `a` */;\n",
+            "/*!50106 CREATE*/ /*!50117 DEFINER=`a`@`b`*/ /*!50106 EVENT `e` ON SCHEDULE \
+             EVERY 1 DAY DO DELETE FROM logs */ ;\n",
+            "CREATE DATABASE /*!32312 IF NOT EXISTS*/ `d` /*!40100 DEFAULT CHARACTER SET \
+             utf8mb4 */;\n",
+            "CREATE TABLE t (a int) /*!50100 PARTITION BY HASH (a) */;\n",
+            "/*!40000 INSERT INTO logs VALUES (1),(2) */;\n",
+            "/*!40000 INSERT INTO logs VALUES (1); */\n",
+            "INSERT INTO logs VALUES (/*!50705 1,*/ 2);\n",
+        ] {
+            let sql = format!("{before}{insert}");
+            assert_eq!(ambiguity(&sql), None, "{sql}");
+            assert!(opens_data_block(SqlDialect::Mysql, sql.as_bytes()), "{sql}");
+        }
+    }
+
+    #[test]
+    fn test_a_statement_that_starts_with_two_dashes_is_refused() {
+        // The MariaDB client skips the line, and mysql 8.0 does not.
+        for sql in ["--x\n", "SELECT 1; --x\n", "/* c */ --'\n", "---x\n"] {
+            assert_eq!(ambiguity(sql), Some(Ambiguity::BareDashes), "{sql}");
+        }
+        for sql in [
+            "-- x\n",
+            "--\n",
+            "-----\n",
+            "SELECT 1\n--1;\n",
+            "SELECT 1--1;",
+        ] {
+            assert_eq!(ambiguity(sql), None, "{sql}");
+        }
+        // Other dialects read a comment in every case.
+        for dialect in [SqlDialect::Postgres, SqlDialect::Sqlite] {
+            assert!(opens_data_block(
+                dialect,
+                b"--it's\nINSERT INTO users (name) VALUES ('x');\n"
+            ));
+        }
     }
 
     #[test]
