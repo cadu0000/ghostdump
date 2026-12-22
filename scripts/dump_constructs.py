@@ -46,6 +46,8 @@ CONSTRUCTS = {
               "sql_mode that changes the quotes", "client character set with \\ inside a character"],
     "sqlite": ["[name]", "`name`", "trigger body", "comment opener inside a comment", "# line", "dot command"],
 }
+# Bytes kept of a statement: what matters is at its start, and an INSERT can have a megabyte.
+HEAD = 4000
 DUMP_COMMANDS = {b"\\restrict", b"\\unrestrict", b"\\connect", b"\\c", b"\\."}
 
 
@@ -63,7 +65,8 @@ def constructs(dialect, text):
                 seen.add("INSERT in a version comment")
         if word and closed and version is None:
             seen.add("statement after a skipped version comment")
-        statement += code
+        if len(statement) < HEAD:
+            statement = (statement + code).lstrip()
         if token is None:
             break
         kind, found, position = token.lastgroup, token.group(), token.end()
@@ -112,10 +115,10 @@ def constructs(dialect, text):
             statement = statement if closed else b""
         if kind in ("string", "double", "name") and version and version.startswith(b"/*M"):
             seen.add("quote in a MariaDB comment")
-        if kind in ("string", "double", "name", "bracket", "backquote", "escape", "dollar"):
+        if kind in ("string", "double", "name", "bracket", "backquote", "escape", "dollar") and len(statement) < HEAD:
             statement += found[:100]
         elif kind == "end":
-            head = b" ".join(statement[:4000].upper().split())
+            head = b" ".join(statement[:HEAD].upper().split())
             seen |= settings(head)
             if dialect == "sqlite" and head.startswith(b"CREATE TRIGGER"):
                 seen.add("trigger body")
