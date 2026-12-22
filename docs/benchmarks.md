@@ -523,3 +523,62 @@ What parallel reading can gain on the reference machine is bounded by its 4 vCPU
 **Decision: the chunked parser is not built in V2, and stays in V3.** On this machine it can gain at most 17–32%. A chunk cannot start at any byte: whether a byte is inside a string, a comment, a COPY block or the body of a routine depends on every byte before it, so parallel reading needs a first pass to find the statements, which the single pass rules out, or a guess of the state at each chunk's start, checked when the chunk before it ends. On a machine with more cores the bound is higher, and the gain should be measured there.
 
 What helps on every machine, and with one thread, is a faster sequential parser. In a COPY block only the end of a line changes its state, and inside quoted text only the closing quote or, where it escapes, a backslash (`Lexer::quoted_byte`), yet the parser takes one call per byte and copies each byte on its own into the row's buffer. Finding such bytes with `memchr` and copying the runs between them at once is a candidate for V3, to be measured with the instruction counts of this stage.
+
+## The build of stage 2.14
+
+The measurements above are of November 2026. The build of stage 2.14 (`8754e87`) reads comments more carefully, on every byte of code outside rows, so the sizes were measured again with it, on the same kind of machine, in one session with no other heavy program running. Raw runs in [bench-results/2026-12-scale.csv](bench-results/2026-12-scale.csv).
+
+```bash
+python3 scripts/bench_grid.py --sizes 100000,1000000 --configs no_rules,full --threads 1,3 --runs 10 --out scale.csv
+python3 scripts/bench_grid.py --sizes 3333334 --configs no_rules,full --threads 1,3 --runs 5 --out scale-10M.csv
+python3 scripts/bench_grid.py --sizes 33333334 --configs no_rules,full --threads 1,3 --runs 3 --warmup 0 --out scale-100M.csv
+```
+
+| Format | Rules | Threads | Rows | Runs | Median (s) | IQR (s) | Rows/s | Peak memory (MiB) | Minor faults | Major faults | Context switches | Reading thread on CPU |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| COPY | `full` | 1 | 300,000 | 10 | 0.48 | 0.02 | 619,643 | 4.9–5.1 | 268 | 0 | 2 | 97% |
+| COPY | `full` | 1 | 3,000,000 | 10 | 4.88 | 0.47 | 614,225 | 4.9–5.0 | 274 | 0 | 12 | 99% |
+| COPY | `full` | 1 | 10,000,002 | 5 | 19.40 | 2.44 | 515,467 | 5.0–5.0 | 275 | 0 | 34 | 100% |
+| COPY | `full` | 1 | 100,000,002 | 3 | 150.45 | 1.62 | 664,679 | 4.9–5.0 | 280 | 0 | 340 | 100% |
+| COPY | `full` | 3 | 300,000 | 10 | 0.19 | 0.03 | 1,605,996 | 9.4–10.0 | 1,432 | 0 | 366 | 91% |
+| COPY | `full` | 3 | 3,000,000 | 10 | 1.66 | 0.06 | 1,812,251 | 9.6–10.0 | 1,510 | 0 | 3,705 | 98% |
+| COPY | `full` | 3 | 10,000,002 | 5 | 6.72 | 0.61 | 1,488,096 | 9.5–9.9 | 1,525 | 0 | 14,603 | 99% |
+| COPY | `full` | 3 | 100,000,002 | 3 | 56.88 | 7.06 | 1,758,084 | 9.8–10.0 | 1,674 | 0 | 135,148 | 99% |
+| COPY | `no_rules` | 1 | 300,000 | 10 | 0.15 | 0.01 | 2,009,377 | 4.8–4.9 | 258 | 0 | 2 | 90% |
+| COPY | `no_rules` | 1 | 3,000,000 | 10 | 1.57 | 0.36 | 1,908,640 | 4.8–4.9 | 258 | 0 | 4 | 99% |
+| COPY | `no_rules` | 1 | 10,000,002 | 5 | 4.77 | 0.49 | 2,096,524 | 4.7–4.9 | 258 | 0 | 11 | 100% |
+| COPY | `no_rules` | 1 | 100,000,002 | 3 | 56.31 | 16.39 | 1,775,868 | 4.8–4.9 | 263 | 3 | 1,316 | 99% |
+| INSERT | `full` | 1 | 300,000 | 10 | 0.72 | 0.05 | 418,381 | 5.0–5.1 | 270 | 0 | 2 | 98% |
+| INSERT | `full` | 1 | 3,000,000 | 10 | 7.45 | 0.52 | 402,625 | 4.9–5.0 | 273 | 0 | 19 | 99% |
+| INSERT | `full` | 1 | 10,000,002 | 5 | 23.76 | 1.34 | 420,879 | 5.0–5.0 | 272 | 0 | 35 | 99% |
+| INSERT | `full` | 1 | 100,000,002 | 3 | 230.43 | 5.29 | 433,974 | 4.9–5.0 | 284 | 0 | 409 | 100% |
+| INSERT | `full` | 3 | 300,000 | 10 | 0.32 | 0.04 | 933,416 | 9.4–10.0 | 1,538 | 0 | 558 | 96% |
+| INSERT | `full` | 3 | 3,000,000 | 10 | 2.88 | 0.06 | 1,042,137 | 10.1–11.0 | 1,798 | 0 | 6,030 | 98% |
+| INSERT | `full` | 3 | 10,000,002 | 5 | 9.95 | 1.59 | 1,004,662 | 9.9–10.2 | 1,671 | 0 | 18,378 | 99% |
+| INSERT | `full` | 3 | 100,000,002 | 3 | 105.61 | 7.61 | 946,913 | 10.6–10.8 | 1,970 | 0 | 182,170 | 99% |
+| INSERT | `no_rules` | 1 | 300,000 | 10 | 0.27 | 0.03 | 1,108,443 | 4.8–4.9 | 258 | 0 | 2 | 97% |
+| INSERT | `no_rules` | 1 | 3,000,000 | 10 | 2.62 | 0.07 | 1,147,140 | 4.8–4.9 | 261 | 0 | 8 | 99% |
+| INSERT | `no_rules` | 1 | 10,000,002 | 5 | 8.61 | 0.38 | 1,161,238 | 4.8–4.9 | 261 | 0 | 15 | 100% |
+| INSERT | `no_rules` | 1 | 100,000,002 | 3 | 88.20 | 4.22 | 1,133,746 | 4.9–4.9 | 266 | 3 | 4,751 | 100% |
+
+With one thread and the full rules, the peak was 4.7 MiB in November and is up to 5.1 MiB here. The build of stage 2.13, run again on the same day on 300,000 rows, peaks at 4.9 to 5.0 MiB, as this one does (10 runs of each), so the difference comes from the machine and not from the code.
+
+Against the first paper's version (`3849e9e`) on the same 3,000,000 rows, one thread, 5 runs each: seconds, median [fastest, slowest]. Raw runs in [bench-results/2026-12-first-paper-time.csv](bench-results/2026-12-first-paper-time.csv).
+
+| Format | Rules | First paper's version | Stage 2.14 | Times faster |
+| --- | --- | --- | --- | --- |
+| COPY | `no_rules` | 2.83 [2.73, 2.93] | 1.45 [1.42, 1.80] | 2.0 |
+| COPY | `full` | 6.77 [6.59, 6.86] | 4.58 [4.56, 4.62] | 1.5 |
+| INSERT | `no_rules` | 5.57 [5.49, 5.68] | 2.63 [2.55, 3.21] | 2.1 |
+| INSERT | `full` | 9.87 [9.59, 10.38] | 7.15 [7.01, 7.22] | 1.4 |
+
+Instructions per row, counted with callgrind on 300,000 rows as [above](#instructions-per-row). Raw counts in [bench-results/2026-12-instructions.csv](bench-results/2026-12-instructions.csv).
+
+| Format | Rules | First paper's version | Stage 2.14 | Fewer |
+| --- | --- | --- | --- | --- |
+| COPY | `no_rules` | 13,705 | 7,348 | 46% |
+| COPY | `full` | 50,517 | 30,443 | 40% |
+| INSERT | `no_rules` | 26,010 | 11,940 | 54% |
+| INSERT | `full` | 63,763 | 39,380 | 38% |
+
+The first paper's version reads `COPY` only in part, so on that format the two do not do the same work.

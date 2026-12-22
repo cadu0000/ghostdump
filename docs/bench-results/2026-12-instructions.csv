@@ -1,0 +1,9 @@
+build,commit,format,config,data_rows,instructions,instructions_per_row
+first_paper,3849e9e,copy,no_rules,300000,4111607871,13705
+first_paper,3849e9e,copy,full,300000,15155141672,50517
+first_paper,3849e9e,insert,no_rules,300000,7803043337,26010
+first_paper,3849e9e,insert,full,300000,19129040803,63763
+stage_2.14,8754e87,copy,no_rules,300000,2204415618,7348
+stage_2.14,8754e87,copy,full,300000,9133016180,30443
+stage_2.14,8754e87,insert,no_rules,300000,3582130841,11940
+stage_2.14,8754e87,insert,full,300000,11813979521,39380
