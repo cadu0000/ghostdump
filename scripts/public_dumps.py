@@ -288,8 +288,10 @@ class Mysql:
         run(self.client + ["-e", f"DROP DATABASE IF EXISTS `{db}`"])
 
     def load(self, db, path):
-        # --compact leaves out the line that turns the foreign keys off.
-        command = self.client + ["--force", "--init-command=SET FOREIGN_KEY_CHECKS=0", db]
+        # The settings of mysqldump's header, which --compact leaves out: without
+        # them, MySQL rejects the zero dates that AdventureWorks has as defaults.
+        header = "SET FOREIGN_KEY_CHECKS=0, SQL_MODE='NO_AUTO_VALUE_ON_ZERO'"
+        command = self.client + ["--force", f"--init-command={header}", db]
         with open(path, "rb") as dump:
             return error_lines(subprocess.run(command, stdin=dump, capture_output=True, check=False))
 
