@@ -77,12 +77,18 @@ impl Statement {
 
     /// Whether the statement may write data. Statements that only read
     /// (`SELECT` without `INTO`, `COPY ... TO`), that change the schema
-    /// (`ALTER`, `DROP`, `RENAME`) or that create a table without a query
-    /// cannot. `EXPLAIN ANALYZE` runs the statement it explains.
+    /// (`ALTER`, `DROP`, `RENAME`), that empty a table (`DELETE FROM t`) or
+    /// that create one without a query cannot. A `DELETE` with a condition
+    /// writes no row, but the condition may hold a value. `EXPLAIN ANALYZE`
+    /// runs the statement it explains.
     pub fn may_write(&self) -> bool {
         let outside = outside_parentheses(&self.tokens);
-        if self.starts_with(&["update", "delete", "merge", "load", "insert", "replace"]) {
+        if self.starts_with(&["update", "merge", "load", "insert", "replace"]) {
             true
+        } else if self.starts_with(&["delete"]) {
+            self.tokens
+                .iter()
+                .any(|token| token.is_word("where") || token.is_value(self.dialect))
         } else if self.starts_with(&["select", "with", "explain"]) {
             // `SELECT ... INTO table`, a `WITH` that changes data, or the
             // statement an `EXPLAIN` runs.
@@ -541,6 +547,17 @@ mod tests {
         assert!(may_write(b"CREATE TABLE t SELECT 1;", SqlDialect::Mysql));
         assert!(may_write(b"UPDATE t SET a = 1;", pg));
         assert!(may_write(b"INSERT INTO t SELECT 1;", pg));
+        assert!(!may_write(b"DELETE FROM ONLY public.t;", pg));
+        assert!(may_write(b"DELETE FROM t WHERE a = 'x';", pg));
+        // sqlite3 reads a quoted name that names nothing as a string.
+        assert!(may_write(
+            b"DELETE FROM t WHERE a = \"x\";",
+            SqlDialect::Sqlite
+        ));
+        assert!(may_write(
+            b"DELETE FROM t ORDER BY a = 'x' LIMIT 1;",
+            SqlDialect::Mysql
+        ));
     }
 
     #[test]
