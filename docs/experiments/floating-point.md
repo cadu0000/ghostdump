@@ -70,15 +70,16 @@ python3 scripts/float_attack.py --first-paper path/to/first-paper/ghostdump --sa
 
 | Decimals of the value | First paper's version: advantage (right answers) | Current version |
 |---|---|---|
-| 2 | 0.0006 (50.0%) | 0.0008 (50.0%) |
-| 6 | 0.0009 (50.0%) | −0.0006 (50.0%) |
-| 10 | 0.2212 (61.1%) | −0.0015 (49.9%) |
-| 12 | 0.8653 (93.3%) | rule refused: the bounds times 10^12 do not fit in 2^53 |
+| 2 | 0.0000 (50.0%) | 0.0008 (50.0%) |
+| 6 | 0.0004 (50.0%) | −0.0006 (50.0%) |
+| 10 | 0.2199 (61.0%) | −0.0015 (49.9%) |
+| 12 | 0.8656 (93.3%) | rule refused: the bounds times 10^12 do not fit in 2^53 |
+| 12, values 500.00 and 500.01 on a width of 1,000 | 0.2203 (61.0%) | −0.0013 (49.9%) |
 | 50000 against 50000.5 | 1.0000 (100%) | does not apply: `scale` sets the decimals |
 
-* **The first paper's version was open to the attack only where values have many decimals.** It wrote as many decimals as the value had, so with 2 or 6 its rounding hid the low-order bits; with 12, the test is right for 93.3% of the rows, above the 73.1% (advantage 0.46) that ε = 1 allows for any two values.
+* **The first paper's version was open to the attack only where values have many decimals.** It wrote as many decimals as the value had, so with 2 or 6 its rounding hid the low-order bits; with 12, the test is right for 93.3% of the rows, above the 73.1% (advantage 0.46) that ε = 1 allows for any two values. 50% is the floor, not a leak: a guess with no information is right for half of the rows.
 * **The number of decimals gave the value away by itself**: an output with a decimal place could only come from a value that had one. The current version takes the number of decimals from the rule.
-* The current version shows no advantage beyond the margin.
+* The current version shows no advantage beyond the margin. It refuses 12 decimals on a width of 100,000, where a value takes up to 10^17 units, more than the 2^53 up to which an `f64` holds every integer; on a width of 1,000, where 12 decimals fit, the attack stays at chance too.
 
 Raw results: [bench-results/2026-12-float-attack.csv](../bench-results/2026-12-float-attack.csv).
 

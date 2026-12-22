@@ -1,9 +1,11 @@
 build,decimals,samples,advantage,decided
-first paper,2,1000000,0.0006,0.0
+first paper,2,1000000,0.0,0.0
 current,2,1000000,0.0008,0.0
-first paper,6,1000000,0.0009,0.0
+first paper,6,1000000,0.0004,0.0
 current,6,1000000,-0.0006,0.0
-first paper,10,1000000,0.2212,0.2215
+first paper,10,1000000,0.2199,0.2216
 current,10,1000000,-0.0015,0.1497
-first paper,12,1000000,0.8653,0.8651
+first paper,12,1000000,0.8656,0.8657
 first paper,0 or 1,1000000,1.0,1.0
+first paper,"12 on 1,000",1000000,0.2203,0.2211
+current,"12 on 1,000",1000000,-0.0013,0.1498
