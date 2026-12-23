@@ -72,6 +72,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import utility_eval as u  # noqa: E402
+from dp_audit import beta_quantile  # noqa: E402
 
 NUMERIC = ["age", "hours_per_week"]
 RELATIONSHIP = ["Wife", "Own-child", "Husband", "Not-in-family", "Other-relative", "Unmarried"]
@@ -401,10 +402,7 @@ def print_summary(rows):
         )
     print(f"\nPredicting the majority income for everyone is right for {100 * majority:.1f}% of the records.")
 
-    print(
-        "\nRows found, over all the targets, with a 95% interval: a percentile bootstrap "
-        "(10,000 resamples), or, where none was found, the Clopper–Pearson bound.\n"
-    )
+    print("\nRows found, over all the targets, with a 95% Clopper–Pearson interval.\n")
     print("| Arm | ε per column | Reidentified | 95% interval |")
     print("| --- | --- | --- | --- |")
     for key in sorted(info, key=order):
@@ -416,16 +414,18 @@ def print_summary(rows):
         )
 
 
-def interval(values, resamples=10_000, seed=1):
-    """95% interval of the mean of `values`, each a target's share of a right
-    guess: a percentile bootstrap, or, when no target was found, the
-    Clopper–Pearson bound for none of `len(values)`."""
-    n = len(values)
-    if not any(values):
-        return 0.0, 1 - 0.025 ** (1 / n)
-    rng = random.Random(seed)
-    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
-    return means[round(0.025 * resamples) - 1], means[round(0.975 * resamples) - 1]
+def interval(values, alpha=0.05):
+    """95% Clopper–Pearson interval of the share of the targets found.
+
+    A guess that ties among m rows counts 1/m, so the number found may be
+    fractional: the bounds are the quantiles of the beta distribution at that
+    number. Values between 0 and 1 vary no more than a binomial count with
+    their mean, so the ties do not make the interval too narrow.
+    """
+    n, found = len(values), sum(values)
+    low = beta_quantile(found, n - found + 1, alpha / 2) if found > 0 else 0.0
+    high = beta_quantile(found + 1, n - found, 1 - alpha / 2) if found < n else 1.0
+    return low, high
 
 
 if __name__ == "__main__":
