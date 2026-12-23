@@ -20,7 +20,7 @@ Rows are those of every table.
 | Chinook | [lerocha/chinook-database](https://github.com/lerocha/chinook-database) `7f677725` | 15,607 | 15,607 | 15,607 | 15,607 |
 | Northwind | [pthom/northwind_psql](https://github.com/pthom/northwind_psql) `cd0ef28d`, [dalers/mywind](https://github.com/dalers/mywind) `0036c3ca`, [jpwhite3/northwind-SQLite3](https://github.com/jpwhite3/northwind-SQLite3) `4f56e7f5` | 3,362 | 511 | 511 | 3,310 |
 | Dell Store 2 | [morenoh149/postgresDBSamples](https://github.com/morenoh149/postgresDBSamples) `2bdc9539`, [fortunewalla/dvdstore](https://github.com/fortunewalla/dvdstore) `e709b5b4` | 172,716 | 172,716 | 172,716 |  |
-| AdventureWorks | [morenoh149/postgresDBSamples](https://github.com/morenoh149/postgresDBSamples) `2bdc9539`, [kliewkliew/mysql-adventureworks](https://github.com/kliewkliew/mysql-adventureworks) `5e774177` | 759,240 | 696,718 | 696,718 |  |
+| AdventureWorks | [morenoh149/postgresDBSamples](https://github.com/morenoh149/postgresDBSamples) `2bdc9539`, [kliewkliew/mysql-adventureworks](https://github.com/kliewkliew/mysql-adventureworks) `5e741775` | 759,240 | 696,718 | 696,718 |  |
 | employees | [datacharmer/test_db](https://github.com/datacharmer/test_db) `56a76a99` | 3,919,015 | 3,919,015 | 3,919,015 |  |
 
 | Database | Foreign keys | `dp_laplace` | `randomized_response` |
