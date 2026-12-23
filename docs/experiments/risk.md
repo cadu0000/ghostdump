@@ -61,23 +61,23 @@ The run took 3 minutes. Raw results, one row per target: [2026-12-risk.csv](../b
 
 Predicting the majority income for everyone is right for 76.1% of the records.
 
-Rows found, over all the targets, with a 95% interval: a percentile bootstrap (10,000 resamples), or, where none was found, the Clopper–Pearson bound.
+Rows found, over all the targets, with a 95% Clopper–Pearson interval, the same method for every arm. A guess that ties among m rows counts 1/m, so the number found may be fractional, and the bounds are the quantiles of the beta distribution at that number.
 
 | Arm | ε per column | Reidentified | 95% interval |
 | --- | --- | --- | --- |
 | ldp | 0.1 | 0.0000% | [0.0000%, 0.2456%] |
 | ldp | 0.5 | 0.0000% | [0.0000%, 0.2456%] |
-| ldp | 1.0 | 0.0889% | [0.0000%, 0.2444%] |
-| ldp | 2.0 | 0.2000% | [0.0000%, 0.4667%] |
-| ldp | 5.0 | 3.9095% | [2.9429%, 4.9095%] |
-| ldp | 10.0 | 6.4967% | [5.2800%, 7.7433%] |
-| copy | — | 38.9354% | [37.3294%, 40.6054%] |
+| ldp | 1.0 | 0.0889% | [0.0049%, 0.4086%] |
+| ldp | 2.0 | 0.2000% | [0.0413%, 0.5834%] |
+| ldp | 5.0 | 3.9095% | [2.9866%, 5.0180%] |
+| ldp | 10.0 | 6.4967% | [5.3022%, 7.8647%] |
+| copy | — | 38.9354% | [36.4582%, 41.4560%] |
 
 With none found among 1,500 targets, the attack's success is bounded only below 0.25%: above the bound of P6 at ε = 0.1 (0.017%) and near it at ε = 0.5 (0.28%). At those budgets this run cannot test the bound; the next section can.
 
 ## More targets at small budgets
 
-With 1,500 targets, the run above cannot test the bound at ε = 0.1 and 0.5. Finding none of n targets bounds the attack's success below 1 − 0.025^(1/n) at 95%, which is under the bound of P6 at ε = 0.1 (0.017%) only from about 21,500 targets. A second run, with the build of `e85e09f`, attacks 15,000 targets in each of 3 repetitions, on the same 3 samples of Adult as above, 45,000 targets per budget; it took 29 minutes, and its summary, whose bootstrap runs in pure Python, 5 more:
+With 1,500 targets, the run above cannot test the bound at ε = 0.1 and 0.5. Finding none of n targets bounds the attack's success below 1 − 0.025^(1/n) at 95%, which is under the bound of P6 at ε = 0.1 (0.017%) only from about 21,500 targets. A second run, with the build of `e85e09f`, attacks 15,000 targets in each of 3 repetitions, on the same 3 samples of Adult as above, 45,000 targets per budget; it took 29 minutes:
 
 ```bash
 python3 scripts/risk_eval.py --adult-dir adult/ --epsilons 0.1,0.5 --targets 15000 \
@@ -89,13 +89,13 @@ Raw results, one row per target: [2026-12-risk-45k.csv.gz](../bench-results/2026
 
 | Arm | ε per column | ε per row | Rows found, of 45,000 | Reidentified | 95% interval | Bound | In the top 10 | Income right | Without the target's row |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ldp | 0.1 | 0.7 | 1.5 | 0.0033% | [0.0000%, 0.0089%] | 0.017% | 0.036% ± 0.004% | 76.18% ± 0.02% | 76.18% ± 0.02% |
-| ldp | 0.5 | 3.5 | 3.5 | 0.0078% | [0.0011%, 0.0167%] | 0.28% | 0.064% ± 0.014% | 76.18% ± 0.02% | 76.18% ± 0.02% |
-| copy | — | ∞ | 17,866 | 39.7028% | [39.3949%, 40.0112%] | — | 89.29% ± 0.02% | 93.50% ± 0.34% | 87.56% ± 0.28% |
+| ldp | 0.1 | 0.7 | 1.5 | 0.0033% | [0.0002%, 0.0143%] | 0.017% | 0.036% ± 0.004% | 76.18% ± 0.02% | 76.18% ± 0.02% |
+| ldp | 0.5 | 3.5 | 3.5 | 0.0078% | [0.0019%, 0.0211%] | 0.28% | 0.064% ± 0.014% | 76.18% ± 0.02% | 76.18% ± 0.02% |
+| copy | — | ∞ | 17,866 | 39.7028% | [39.2503%, 40.1567%] | — | 89.29% ± 0.02% | 93.50% ± 0.34% | 87.56% ± 0.28% |
 
 A row found counts 1/m when the guess is a tie among m rows, the true one among them: at ε = 0.1, two targets made up the 1.5, and at ε = 0.5 four made up the 3.5. The last three columns are the mean over the 3 repetitions ± its standard deviation.
 
-* **The experiment now tests the bound at both budgets, and the attack stays under it.** At ε = 0.1 the upper end of the interval, 0.0089%, is below the bound of P6, 0.017%; at ε = 0.5, 0.0167% is far below 0.28%. A guess at random finds the row with probability 0.002%: at ε = 0.1 the attack does about as well as chance.
+* **The experiment now tests the bound at both budgets, and the attack stays under it.** At ε = 0.1 the upper end of the interval, 0.0143%, is below the bound of P6, 0.017%; at ε = 0.5, 0.0211% is far below 0.28%. A guess at random finds the row with probability 0.002%: at ε = 0.1 the attack does about as well as chance.
 * **The copy arm agrees with the first run**: 39.7% of 45,000 targets against 38.9% of 1,500.
 
 ## What it means
