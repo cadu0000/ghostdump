@@ -12,23 +12,28 @@ The evaluation of the paper (research question RQ-δ) needs a sampler whose guar
 
 ## Options evaluated
 
-All numbers come from one machine, 10^6 samples, bounds `[0, 100000]`, ε = 1.
+The numbers of OpenDP and of the exact sampler come from `scripts/opendp_cost`, run on 24 December 2026 in a cloud container (4 vCPUs, Intel Xeon at 2.10 GHz): four runs of 10^6 samples, bounds `[0, 100000]`, ε = 1 ([raw runs](../bench-results/2026-12-opendp.csv)). They replace those of November 2026 (21–26 µs, 6.0–6.7 µs and 258–284 ns), whose program was not kept. That of the `f64` sampler is still of November.
+
+```bash
+cargo build --release --manifest-path scripts/opendp_cost/Cargo.toml
+scripts/opendp_cost/target/release/opendp-cost 4 > opendp.csv
+```
 
 | Option | Cost per value | Floating point in sampling | New dependencies | Notes |
 |---|---|---|---|---|
 | `f64` sampler (existing) | 15–20 ns | yes | none | vulnerable to Mironov's attack |
-| OpenDP 0.16, default granularity | 21–26 µs | no | `opendp`, `dashu` | `contrib` only, see below |
-| OpenDP 0.16, granularity from `scale` | 6.0–6.7 µs | no | `opendp`, `dashu` | ε slightly above the configured value |
-| **Own exact sampler on integers** | **258–284 ns** | **no** | **none** | chosen |
+| OpenDP 0.16, default granularity | 17–21 µs | no | `opendp`, `dashu` | `contrib` only, see below |
+| OpenDP 0.16, granularity from `scale` | 1.4–2.0 µs | no | `opendp`, `dashu` | ε slightly above the configured value |
+| **Own exact sampler on integers** | **219–277 ns** | **no** | **none** | chosen |
 
 ## Why not OpenDP
 
 OpenDP was the first candidate. A feasibility test (OpenDP 0.16.0, `default-features = false`) found four problems:
 
 1. **Its Laplace mechanism is not reviewed.** `make_laplace` only exists under the `contrib` feature, which OpenDP uses for code whose proofs have not finished its review process. Replacing a known weakness with unreviewed third-party code would not give a stronger guarantee to state in the paper.
-2. **Cost.** 6–26 µs per value, depending on the noise granularity: one million rows with one `dp_laplace` column would spend 6–26 s on sampling alone, while the whole pipeline processes 900 thousand rows with rules in about 2.5 s. It also adds an arbitrary-precision rational library (`dashu`) and about 40 s of build time.
+2. **Cost.** 1.4–21 µs per value, depending on the noise granularity: one million rows with one `dp_laplace` column would spend 1.4–21 s on sampling alone, while the whole pipeline processes 900 thousand rows with rules in about 2.5 s. It also adds an arbitrary-precision rational library (`dashu`) and about 40 s of build time.
 3. **It cannot use GhostDump's random generator.** OpenDP draws random bits from OpenSSL (`use-openssl`) or from `rand::thread_rng`, so it cannot honor `--seed`.
-4. **Its privacy map exceeds ε with a coarse granularity.** With the granularity derived from `scale` (needed for the 6 µs figure), the map rounds the sensitivity up to the grid: ε = 1 became 1.000000078, and ε = 0.3 with bounds `[18, 99]` became 0.3037. The scale would have to be inflated and the map checked again.
+4. **Its privacy map exceeds ε with a coarse granularity.** With the granularity derived from `scale` (needed for the lower figure), the map rounds the sensitivity up to the grid: ε = 1 became 1.000000078, and ε = 0.3 with bounds `[18, 99]` became 0.3037. The scale would have to be inflated and the map checked again.
 
 **What is lost:** an independent implementation to cross-check our sampler. The statistical validation below compensates by comparing the sampler with the exact distribution.
 
