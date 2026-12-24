@@ -519,6 +519,30 @@ Median EM iterations chosen: 51, 2,351, 1,022, 276, 132 and 66 on `age`, from ε
 * **It recovers a spike less well.** On `hours_per_week`, the count of 40 is 75% off at ε = 10 against 44% for the rule of stage 2.1, which ran EM longer. A spike is what the extra iterations sharpen, and what the one-standard-error rule, which prefers fewer, gives up.
 * **The mean is the noisy mean**, unbiased with its standard error, and so equal to that of SQL; the deconvolved mean of stage 2.1 had less error (0.9% against 1.7% at ε = 1 on `age`), because the bounds constrain it. The deconvolved distribution is in the output for those who want it.
 
+**With tighter bounds.** The estimate never leaves the bounds of the rule, and with [0, 100] it puts people under 17, the lowest age of Adult. `adult.names` says that the dataset only holds people over 16, so bounds of [17, 100] come from public knowledge, not from the data. The same ten repetitions, masked and estimated with them:
+
+```bash
+python3 scripts/estimate_eval.py --adult-dir adult/ --age-bounds 17,100 \
+    --out docs/bench-results/2026-12-estimate-bounds.csv
+```
+
+Raw results: [2026-12-estimate-bounds.csv](../bench-results/2026-12-estimate-bounds.csv). Mean error of `ghostdump estimate` on `age`:
+
+| Query | Bounds | ε = 0.5 | ε = 1 | ε = 2 | ε = 5 | ε = 10 |
+|---|---|---|---|---|---|---|
+| Under 18 | [0, 100] | 1,126.9% | 714.3% | 493.2% | 218.7% | 115.5% |
+| | [17, 100] | 165.1% | 112.2% | 73.1% | 64.2% | 64.4% |
+| 35 to 39 (13% range) | [0, 100] | 33.8% | 7.2% | 7.7% | 17.1% | 2.5% |
+| | [17, 100] | 27.5% | 14.0% | 4.7% | 2.0% | 1.4% |
+| 90th percentile | [0, 100] | 18.4% | 3.9% | 1.4% | 1.1% | 0.5% |
+| | [17, 100] | 17.7% | 7.1% | 1.7% | 0.4% | 0.5% |
+| Histogram distance | [0, 100] | 0.240 | 0.114 | 0.101 | 0.087 | 0.038 |
+| | [17, 100] | 0.161 | 0.092 | 0.035 | 0.022 | 0.018 |
+
+* **The distance to the original falls at every ε.** The bounds are 17% narrower, so the noise is too, and nobody is estimated under 17. At ε = 5, no run is among the bad ones any more.
+* **At ε = 1, single answers can get worse**: the 13% range and the 90th percentile did, while the histogram as a whole got closer.
+* **The smallest value of the column must not be the bound**, because it is itself a value of the data. A bound comes from what the column can hold.
+
 **Cost.** On the pg_dump output of 3,000,000 rows of the [real dumps](../benchmarks.md#real-dumps), masked at ε = 1 with the rules below, `estimate` took 3.8 s (3.72 to 3.95 s) with a peak of 5.0 MiB, against 3.9 s (3.77 to 3.97 s, after a first run of 6.34 s) and 5.0 MiB to mask it: medians of five runs of each in alternation, with the build of commit 21deee6, on 2 December 2026 ([raw runs](../bench-results/2026-12-cost-rerun.csv)). On the day of this stage the same build had taken 4.67 to 4.82 s in three runs of `estimate`, and 4.5 s to mask: the machine drifts more between days than within one ([noise of the machine](../benchmarks.md#noise-of-the-machine)). The shares of `status` came within 0.002 of the true 70%, 20% and 10%, and the mean of `salary`, clamped to its bounds, within 7 of the true 4,558 (standard error 29).
 
 ```toml

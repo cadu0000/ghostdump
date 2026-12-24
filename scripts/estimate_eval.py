@@ -23,6 +23,15 @@ with the same ε and repetitions, the summary also gives its estimator (EM run
 until it converges) on the same masked dumps. The dumps are the same only if
 the naive answers are: the script stops when one differs.
 
+With `--age-bounds 17,100`, each repetition is also masked with these bounds
+for `age` (arm `public_bounds`) and estimated with them, and both arms answer
+one more query, `under_18`: the number of people under 18. Only `age` is
+reported. adult.names says
+that the dataset only holds people over 16, so 17 is known without the data:
+
+    python3 scripts/estimate_eval.py --adult-dir adult/ --age-bounds 17,100 \
+        --out docs/bench-results/2026-12-estimate-bounds.csv
+
 The summary gives the mean error over the repetitions ± its standard
 deviation, and the median number of EM iterations with the count of runs
 that reached the cap. `--summarize CSV` prints it again from an earlier run:
@@ -100,6 +109,15 @@ def answer_estimate(estimated, n, ranges, edges):
     return answers
 
 
+def under_18(analyst, noisy, estimated, n):
+    """People under 18, counted on the noisy ages or on the estimated bins,
+    one per whole age (or per part of it)."""
+    if analyst == "naive":
+        return sum(v is not None and v < 18 for v in noisy)
+    shares = zip(estimated["bins"], estimated["shares"])
+    return n * sum(p * max(0.0, min(right, 17.5) - left) / width for (left, right, _, width), p in shares)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--adult-dir", help="directory with adult.data and adult.test")
@@ -108,6 +126,7 @@ def main():
     parser.add_argument("--reps", type=int, default=10)
     parser.add_argument("--binary", default=str(PROJECT_ROOT / "target" / "release" / "ghostdump"))
     parser.add_argument("--baseline", help="CSV of utility_eval.py --task adult on the same ε and repetitions")
+    parser.add_argument("--age-bounds", metavar="LO,HI", help="also mask and estimate `age` with these bounds")
     parser.add_argument("--out", default="estimate_results.csv")
     args = parser.parse_args()
 
@@ -129,6 +148,12 @@ def main():
         edges = [lo - 0.5 + i * (hi - lo) / 20 for i in range(21)]
         ranges = whole_ranges(sorted(values))
         setup[column] = (edges, ranges, answer_naive(values, ranges, edges))
+    minors = sum(v < 18 for v in numeric["age"])
+
+    arms = [("a_priori", ADULT_NUMERIC)]
+    if args.age_bounds:
+        lo, hi = (float(x) for x in args.age_bounds.split(","))
+        arms.append(("public_bounds", {**ADULT_NUMERIC, "age": (lo, hi)}))
 
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -137,22 +162,28 @@ def main():
         write_adult_dump(dump, records)
         for epsilon in (float(e) for e in args.epsilons.split(",")):
             for rep in range(args.reps):
-                rules = [laplace_rule(c, epsilon, ADULT_NUMERIC[c], scale=0) for c in numeric]
-                out = mask(args.binary, dump, rules, rep + 1, workdir, "adult")
-                masked = read_masked_columns(out, "adult", ADULT_COLUMNS)
-                estimated = run_estimate(args.binary, workdir / "rules.toml", out)
-                for column in numeric:
-                    edges, ranges, truth = setup[column]
-                    noisy = [None if v is None else float(v) for v in masked[column]]
-                    bounds = ADULT_NUMERIC[column]
-                    iterations = estimated[column]["statistics"]["em_iterations"]
-                    for analyst, answers in (
-                        ("naive", answer_naive(noisy, ranges, edges)),
-                        ("ghostdump_estimate", answer_estimate(estimated[column], n, ranges, edges)),
-                    ):
-                        for row in result_rows(column, n, epsilon, "a_priori", analyst, rep, bounds, answers, truth):
-                            row["em_iterations"] = int(iterations) if analyst != "naive" else ""
-                            rows.append(row)
+                for arm, arm_bounds in arms:
+                    rules = [laplace_rule(c, epsilon, arm_bounds[c], scale=0) for c in numeric]
+                    out = mask(args.binary, dump, rules, rep + 1, workdir, "adult")
+                    masked = read_masked_columns(out, "adult", ADULT_COLUMNS)
+                    estimated = run_estimate(args.binary, workdir / "rules.toml", out)
+                    for column in ["age"] if args.age_bounds else numeric:
+                        edges, ranges, truth = setup[column]
+                        noisy = [None if v is None else float(v) for v in masked[column]]
+                        bounds = arm_bounds[column]
+                        iterations = estimated[column]["statistics"]["em_iterations"]
+                        for analyst, answers in (
+                            ("naive", answer_naive(noisy, ranges, edges)),
+                            ("ghostdump_estimate", answer_estimate(estimated[column], n, ranges, edges)),
+                        ):
+                            answered = result_rows(column, n, epsilon, arm, analyst, rep, bounds, answers, truth)
+                            if args.age_bounds and column == "age":
+                                people = under_18(analyst, noisy, estimated[column], n)
+                                error = round((people - minors) / minors, 6)
+                                answered.append(dict(answered[0], query="under_18", estimate=round(people, 4), truth=minors, error=error))
+                            for row in answered:
+                                row["em_iterations"] = int(iterations) if analyst != "naive" else ""
+                                rows.append(row)
                 print(f"ε = {epsilon}, repetition {rep + 1}: done", file=sys.stderr)
 
     with open(args.out, "w", newline="") as f:
@@ -191,23 +222,26 @@ def print_summary(rows):
     errors_ = defaultdict(list)
     iterations = defaultdict(list)
     for r in rows:
-        errors_[(r["column"], float(r["epsilon"]), r["analyst"], r["query"])].append(abs(float(r["error"])))
+        analyst = r["analyst"] + (", public bounds" if r["arm"] == "public_bounds" else "")
+        errors_[(r["column"], float(r["epsilon"]), analyst, r["query"])].append(abs(float(r["error"])))
         if r["analyst"] == "ghostdump_estimate" and r["query"] == "mean":
-            iterations[(r["column"], float(r["epsilon"]))].append(int(r["em_iterations"]))
-    analysts = [a for a in ("naive", "harness_em", "ghostdump_estimate") if any(k[2] == a for k in errors_)]
+            iterations[(r["column"], float(r["epsilon"]), analyst)].append(int(r["em_iterations"]))
+    order = ("naive", "naive, public bounds", "harness_em", "ghostdump_estimate", "ghostdump_estimate, public bounds")
+    analysts = [a for a in order if any(k[2] == a for k in errors_)]
 
     def cell(values):
         spread = statistics.stdev(values) if len(values) > 1 else 0.0
         return f"{statistics.fmean(values):.3f} ± {spread:.3f}"
 
-    for column in ADULT_NUMERIC:
+    for column in [c for c in ADULT_NUMERIC if any(k[0] == c for k in errors_)]:
+        queries = SUMMARY_QUERIES + ["under_18"] * any(k[0] == column and k[3] == "under_18" for k in errors_)
         print(f"\n### {column}: mean absolute error ± standard deviation (TV for histogram_tv)\n")
-        print("| ε | analyst | " + " | ".join(SUMMARY_QUERIES) + " | EM iterations (median; runs at the cap) |")
-        print("| --- | --- |" + " --- |" * (len(SUMMARY_QUERIES) + 1))
+        print("| ε | analyst | " + " | ".join(queries) + " | EM iterations (median; runs at the cap) |")
+        print("| --- | --- |" + " --- |" * (len(queries) + 1))
         for epsilon in sorted({k[1] for k in errors_ if k[0] == column}):
             for analyst in analysts:
-                cells = [cell(errors_[(column, epsilon, analyst, q)]) for q in SUMMARY_QUERIES]
-                runs = iterations.get((column, epsilon)) if analyst == "ghostdump_estimate" else None
+                cells = [cell(errors_[(column, epsilon, analyst, q)]) for q in queries]
+                runs = iterations.get((column, epsilon, analyst))
                 its = f"{statistics.median(runs):.0f}; {sum(r >= EM_CAP for r in runs)}" if runs else ""
                 print(f"| {epsilon:g} | {analyst} | " + " | ".join(cells) + f" | {its} |")
 
