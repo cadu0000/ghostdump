@@ -28,6 +28,7 @@ The V1 stabilization, stages 1.1 to 1.7 of the [roadmap](docs/roadmap.md), and t
 
 - A startup warning for every `dp_laplace` column with `consistent = true`: the masked column keeps the sizes of the groups of equal values, which ε does not bound ([consistent noise](docs/experiments/consistent-noise.md)).
 - `--strict` also fails a run when `permutation` or `unique` could not map a value one to one and gave it a keyed hash, which another value may share.
+- `CITATION.cff`, and pages of their own for the [commands](docs/commands.md), the [rules](docs/rules.md), the [reading of dumps](docs/reading-dumps.md) and the [tests](docs/testing.md), which were in the README.
 - The text of the Apache License 2.0 (`LICENSE-APACHE`), which `Cargo.toml` already offered; the MIT text is now `LICENSE-MIT`.
 
 ### Changed
