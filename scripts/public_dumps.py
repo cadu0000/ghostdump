@@ -301,6 +301,7 @@ class Mysql:
         script = re.sub(rb"(?im)^\s*(CREATE|DROP)\s+(DATABASE|SCHEMA)\b[^;]*;", b"", script)
         script = re.sub(rb"(?im)^\s*USE\s+`?\w+`?\s*;", b"", script)
         script = re.sub(rb"`(northwind|adventureworks)`\.", b"", script)
+        script = re.sub(rb"(?i)\b(FROM|JOIN) sakila\.", rb"\1 ", script)  # In the view actor_info.
         if self.name == "mariadb":  # It has no such collation, which mysqldump 8.0 wrote in Dell Store's schema.
             script = script.replace(b"utf8mb4_0900_ai_ci", b"utf8mb4_general_ci")
         script = b"SET autocommit=0;\n" + script + b"\nCOMMIT;\n"
