@@ -582,3 +582,22 @@ Instructions per row, counted with callgrind on 300,000 rows as [above](#instruc
 | INSERT | `full` | 63,763 | 39,380 | 38% |
 
 The first paper's version reads `COPY` only in part, so on that format the two do not do the same work.
+
+### On an Apple M2
+
+The same grid on a MacBook with an Apple M2 and 8 GB, on mains power, with macOS 26.3.1 and Rust 1.91.1: the processor and memory of the first paper. The build is `70015de`, which differs from `8754e87` only for CPF and CNPJ values with wrong check digits. Median seconds of 5 runs. Raw runs in [bench-results/2026-12-grid-m2.csv](bench-results/2026-12-grid-m2.csv).
+
+```bash
+python3 scripts/bench_grid.py --sizes 100000,1000000,3333334 --configs no_rules,full --threads 1,3 --runs 5 --baseline-binary FIRST_PAPER --out grid-m2.csv
+```
+
+| Format | Rows | First paper, `full`, 1 thread | Current, `full`, 1 thread | Current, `full`, 3 threads | Current, `no_rules`, 1 thread |
+| --- | --- | --- | --- | --- | --- |
+| COPY | 300,000 | 0.95 | 0.56 | 0.16 | 0.18 |
+| COPY | 3,000,000 | 9.65 | 5.62 | 1.53 | 1.80 |
+| COPY | 10,000,002 | 31.97 | 18.78 | 5.04 | 6.00 |
+| INSERT | 300,000 | 1.25 | 0.72 | 0.25 | 0.23 |
+| INSERT | 3,000,000 | 12.62 | 7.30 | 2.40 | 2.31 |
+| INSERT | 10,000,002 | 41.62 | 24.38 | 8.14 | 7.87 |
+
+The current version peaked at 3.7 MiB with one thread and 9.5 MiB with three.
