@@ -1,0 +1,865 @@
+dbms,database,layout,tool,outcome,why,tables_changed,load_errors,exit,bytes,rows,seconds,messages
+postgres,sakila,default,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,2713965,46273,0.0,
+postgres,sakila,default,ghostdump,masked,,0,0,0,2713965,46273,0.03,
+postgres,sakila,default,first-paper,altered,"4 table(s): address, city, country",4,7,0,2713965,46273,0.05,
+postgres,sakila,default,nxs-data-anonymizer,masked,,0,0,0,2713965,46273,1.38,0
+postgres,sakila,default,gopg-anonymiser,masked,,0,0,0,2713965,46273,0.06,0
+postgres,sakila,--inserts,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4870647,46273,0.0,
+postgres,sakila,--inserts,ghostdump,masked,,0,0,0,4870647,46273,0.11,
+postgres,sakila,--inserts,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1190,0,4870647,46273,0.12,
+postgres,sakila,--inserts,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4870647,46273,0.04,0
+postgres,sakila,--inserts,gopg-anonymiser,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4870647,46273,0.06,0
+postgres,sakila,--column-inserts,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8162068,46273,0.01,
+postgres,sakila,--column-inserts,ghostdump,masked,,0,0,0,8162068,46273,0.22,
+postgres,sakila,--column-inserts,first-paper,altered,"6 table(s): address, city, country",6,1190,0,8162068,46273,0.68,
+postgres,sakila,--column-inserts,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8162068,46273,0.06,0
+postgres,sakila,--column-inserts,gopg-anonymiser,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8162068,46273,0.09,0
+postgres,sakila,--rows-per-insert=100,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3348809,46273,0.0,
+postgres,sakila,--rows-per-insert=100,ghostdump,masked,,0,0,0,3348809,46273,0.07,
+postgres,sakila,--rows-per-insert=100,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,128,0,3348809,46273,0.18,
+postgres,sakila,--rows-per-insert=100,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3348809,46273,0.05,0
+postgres,sakila,--rows-per-insert=100,gopg-anonymiser,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3348809,46273,0.04,0
+postgres,sakila,--inserts --on-conflict-do-nothing,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,5934926,46273,0.0,
+postgres,sakila,--inserts --on-conflict-do-nothing,ghostdump,masked,,0,0,0,5934926,46273,0.09,
+postgres,sakila,--inserts --on-conflict-do-nothing,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1190,0,5934926,46273,0.34,
+postgres,sakila,--inserts --on-conflict-do-nothing,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,5934926,46273,0.06,0
+postgres,sakila,--inserts --on-conflict-do-nothing,gopg-anonymiser,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,5934926,46273,0.06,0
+postgres,sakila,--data-only,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,2659917,46273,0.0,
+postgres,sakila,--data-only,ghostdump,masked,,0,0,0,2659917,46273,0.04,
+postgres,sakila,--data-only,first-paper,altered,"4 table(s): address, city, country",4,1,0,2659917,46273,0.07,
+postgres,sakila,--data-only,nxs-data-anonymizer,masked,,0,0,0,2659917,46273,1.81,0
+postgres,sakila,--data-only,gopg-anonymiser,masked,,0,0,0,2659917,46273,0.05,0
+postgres,sakila,--data-only --column-inserts,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8108020,46273,0.0,
+postgres,sakila,--data-only --column-inserts,ghostdump,masked,,0,0,0,8108020,46273,0.16,
+postgres,sakila,--data-only --column-inserts,first-paper,altered,"6 table(s): address, city, country",6,1188,0,8108020,46273,0.26,
+postgres,sakila,--data-only --column-inserts,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8108020,46273,0.05,0
+postgres,sakila,--data-only --column-inserts,gopg-anonymiser,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8108020,46273,0.14,0
+postgres,sakila,--data-only --inserts,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4816599,46273,0.01,
+postgres,sakila,--data-only --inserts,ghostdump,refused,"error: table `actor` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 25 of th",0,0,65,4816599,46273,0.0,
+postgres,sakila,--data-only --inserts,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1188,0,4816599,46273,0.25,
+postgres,sakila,--data-only --inserts,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4816599,46273,0.05,0
+postgres,sakila,--data-only --inserts,gopg-anonymiser,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4816599,46273,0.05,0
+postgres,chinook,default,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,417197,15607,0.0,
+postgres,chinook,default,ghostdump,masked,,0,0,0,417197,15607,0.01,
+postgres,chinook,default,first-paper,altered,"3 table(s): album, artist, track",3,1,0,417197,15607,0.03,
+postgres,chinook,default,nxs-data-anonymizer,masked,,0,0,0,417197,15607,0.5,0
+postgres,chinook,default,gopg-anonymiser,masked,,0,0,0,417197,15607,0.03,0
+postgres,chinook,--inserts,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1130790,15607,0.01,
+postgres,chinook,--inserts,ghostdump,masked,,0,0,0,1130790,15607,0.04,
+postgres,chinook,--inserts,first-paper,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",6,3,0,1130790,15607,0.06,
+postgres,chinook,--inserts,nxs-data-anonymizer,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1130790,15607,0.04,0
+postgres,chinook,--inserts,gopg-anonymiser,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1130790,15607,0.05,0
+postgres,chinook,--column-inserts,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1890006,15607,0.0,
+postgres,chinook,--column-inserts,ghostdump,masked,,0,0,0,1890006,15607,0.09,
+postgres,chinook,--column-inserts,first-paper,altered,"6 table(s): album, artist, customer",6,3,0,1890006,15607,0.19,
+postgres,chinook,--column-inserts,nxs-data-anonymizer,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1890006,15607,0.03,0
+postgres,chinook,--column-inserts,gopg-anonymiser,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1890006,15607,0.03,0
+postgres,chinook,--rows-per-insert=100,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,557707,15607,0.0,
+postgres,chinook,--rows-per-insert=100,ghostdump,masked,,0,0,0,557707,15607,0.04,
+postgres,chinook,--rows-per-insert=100,first-paper,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",6,3,0,557707,15607,0.09,
+postgres,chinook,--rows-per-insert=100,nxs-data-anonymizer,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,557707,15607,0.02,0
+postgres,chinook,--rows-per-insert=100,gopg-anonymiser,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,557707,15607,0.02,0
+postgres,chinook,--inserts --on-conflict-do-nothing,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1489751,15607,0.0,
+postgres,chinook,--inserts --on-conflict-do-nothing,ghostdump,masked,,0,0,0,1489751,15607,0.03,
+postgres,chinook,--inserts --on-conflict-do-nothing,first-paper,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",6,3,0,1489751,15607,0.05,
+postgres,chinook,--inserts --on-conflict-do-nothing,nxs-data-anonymizer,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1489751,15607,0.02,0
+postgres,chinook,--inserts --on-conflict-do-nothing,gopg-anonymiser,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1489751,15607,0.02,0
+postgres,chinook,--data-only,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,406708,15607,0.0,
+postgres,chinook,--data-only,ghostdump,masked,,0,0,0,406708,15607,0.01,
+postgres,chinook,--data-only,first-paper,altered,"3 table(s): album, artist, track",3,1,0,406708,15607,0.03,
+postgres,chinook,--data-only,nxs-data-anonymizer,masked,,0,0,0,406708,15607,0.51,0
+postgres,chinook,--data-only,gopg-anonymiser,masked,,0,0,0,406708,15607,0.02,0
+postgres,chinook,--data-only --column-inserts,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1879517,15607,0.0,
+postgres,chinook,--data-only --column-inserts,ghostdump,masked,,0,0,0,1879517,15607,0.03,
+postgres,chinook,--data-only --column-inserts,first-paper,altered,"6 table(s): album, artist, customer",6,3,0,1879517,15607,0.07,
+postgres,chinook,--data-only --column-inserts,nxs-data-anonymizer,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1879517,15607,0.03,0
+postgres,chinook,--data-only --column-inserts,gopg-anonymiser,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1879517,15607,0.02,0
+postgres,chinook,--data-only --inserts,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1120301,15607,0.0,
+postgres,chinook,--data-only --inserts,ghostdump,refused,"error: table `employee` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 659 o",0,0,65,1120301,15607,0.01,
+postgres,chinook,--data-only --inserts,first-paper,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",6,3,0,1120301,15607,0.05,
+postgres,chinook,--data-only --inserts,nxs-data-anonymizer,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1120301,15607,0.02,0
+postgres,chinook,--data-only --inserts,gopg-anonymiser,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,1120301,15607,0.02,0
+postgres,northwind,default,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,181577,3362,0.0,
+postgres,northwind,default,ghostdump,masked,,0,0,0,181577,3362,0.01,
+postgres,northwind,default,first-paper,altered,"4 table(s): customers, orders, shippers",4,1,0,181577,3362,0.02,
+postgres,northwind,default,nxs-data-anonymizer,masked,,0,0,0,181577,3362,0.56,0
+postgres,northwind,default,gopg-anonymiser,masked,,0,0,0,181577,3362,0.02,0
+postgres,northwind,--inserts,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,360153,3362,0.01,
+postgres,northwind,--inserts,ghostdump,masked,,0,0,0,360153,3362,0.02,
+postgres,northwind,--inserts,first-paper,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (29 values)",5,27,0,360153,3362,0.03,
+postgres,northwind,--inserts,nxs-data-anonymizer,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,360153,3362,0.01,0
+postgres,northwind,--inserts,gopg-anonymiser,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,360153,3362,0.01,0
+postgres,northwind,--column-inserts,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,660489,3362,0.0,
+postgres,northwind,--column-inserts,ghostdump,masked,,0,0,0,660489,3362,0.01,
+postgres,northwind,--column-inserts,first-paper,altered,"5 table(s): customers, employees, orders",5,27,0,660489,3362,0.03,
+postgres,northwind,--column-inserts,nxs-data-anonymizer,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,660489,3362,0.02,0
+postgres,northwind,--column-inserts,gopg-anonymiser,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,660489,3362,0.01,0
+postgres,northwind,--rows-per-insert=100,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,237341,3362,0.0,
+postgres,northwind,--rows-per-insert=100,ghostdump,masked,,0,0,0,237341,3362,0.01,
+postgres,northwind,--rows-per-insert=100,first-paper,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (29 values)",5,7,0,237341,3362,0.02,
+postgres,northwind,--rows-per-insert=100,nxs-data-anonymizer,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,237341,3362,0.01,0
+postgres,northwind,--rows-per-insert=100,gopg-anonymiser,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,237341,3362,0.02,0
+postgres,northwind,--inserts --on-conflict-do-nothing,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,437479,3362,0.0,
+postgres,northwind,--inserts --on-conflict-do-nothing,ghostdump,masked,,0,0,0,437479,3362,0.01,
+postgres,northwind,--inserts --on-conflict-do-nothing,first-paper,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (29 values)",5,27,0,437479,3362,0.02,
+postgres,northwind,--inserts --on-conflict-do-nothing,nxs-data-anonymizer,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,437479,3362,0.02,0
+postgres,northwind,--inserts --on-conflict-do-nothing,gopg-anonymiser,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,437479,3362,0.01,0
+postgres,northwind,--data-only,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,169988,3362,0.0,
+postgres,northwind,--data-only,ghostdump,masked,,0,0,0,169988,3362,0.01,
+postgres,northwind,--data-only,first-paper,altered,"4 table(s): customers, orders, shippers",4,1,0,169988,3362,0.01,
+postgres,northwind,--data-only,nxs-data-anonymizer,masked,,0,0,0,169988,3362,0.59,0
+postgres,northwind,--data-only,gopg-anonymiser,masked,,0,0,0,169988,3362,0.01,0
+postgres,northwind,--data-only --column-inserts,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,648900,3362,0.0,
+postgres,northwind,--data-only --column-inserts,ghostdump,masked,,0,0,0,648900,3362,0.02,
+postgres,northwind,--data-only --column-inserts,first-paper,altered,"5 table(s): customers, employees, orders",5,27,0,648900,3362,0.02,
+postgres,northwind,--data-only --column-inserts,nxs-data-anonymizer,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,648900,3362,0.02,0
+postgres,northwind,--data-only --column-inserts,gopg-anonymiser,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,648900,3362,0.01,0
+postgres,northwind,--data-only --inserts,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,348564,3362,0.0,
+postgres,northwind,--data-only --inserts,ghostdump,refused,"error: table `customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 45 o",0,0,65,348564,3362,0.01,
+postgres,northwind,--data-only --inserts,first-paper,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (29 values)",5,27,0,348564,3362,0.03,
+postgres,northwind,--data-only --inserts,nxs-data-anonymizer,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,348564,3362,0.01,0
+postgres,northwind,--data-only --inserts,gopg-anonymiser,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,348564,3362,0.01,0
+postgres,dellstore,default,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,6665678,172716,0.01,
+postgres,dellstore,default,ghostdump,masked,,0,0,0,6665678,172716,0.07,
+postgres,dellstore,default,first-paper,masked,,0,1,0,6665678,172716,0.17,
+postgres,dellstore,default,nxs-data-anonymizer,masked,,0,0,0,6665678,172716,52.14,0
+postgres,dellstore,default,gopg-anonymiser,masked,,0,0,0,6665678,172716,0.33,0
+postgres,dellstore,--inserts,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,15041984,172716,0.01,
+postgres,dellstore,--inserts,ghostdump,masked,,0,0,0,15041984,172716,0.28,
+postgres,dellstore,--inserts,first-paper,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",1,1,0,15041984,172716,0.52,
+postgres,dellstore,--inserts,nxs-data-anonymizer,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,15041984,172716,0.15,0
+postgres,dellstore,--inserts,gopg-anonymiser,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,15041984,172716,0.16,0
+postgres,dellstore,--column-inserts,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,25715784,172716,0.01,
+postgres,dellstore,--column-inserts,ghostdump,masked,,0,0,0,25715784,172716,0.53,
+postgres,dellstore,--column-inserts,first-paper,altered,1 table(s): customers,1,1,0,25715784,172716,1.02,
+postgres,dellstore,--column-inserts,nxs-data-anonymizer,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,25715784,172716,0.14,0
+postgres,dellstore,--column-inserts,gopg-anonymiser,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,25715784,172716,0.23,0
+postgres,dellstore,--rows-per-insert=100,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,9044947,172716,0.01,
+postgres,dellstore,--rows-per-insert=100,ghostdump,masked,,0,0,0,9044947,172716,0.25,
+postgres,dellstore,--rows-per-insert=100,first-paper,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",1,1,0,9044947,172716,0.35,
+postgres,dellstore,--rows-per-insert=100,nxs-data-anonymizer,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,9044947,172716,0.08,0
+postgres,dellstore,--rows-per-insert=100,gopg-anonymiser,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,9044947,172716,0.15,0
+postgres,dellstore,--inserts --on-conflict-do-nothing,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,19014452,172716,0.01,
+postgres,dellstore,--inserts --on-conflict-do-nothing,ghostdump,masked,,0,0,0,19014452,172716,0.44,
+postgres,dellstore,--inserts --on-conflict-do-nothing,first-paper,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",1,1,0,19014452,172716,0.47,
+postgres,dellstore,--inserts --on-conflict-do-nothing,nxs-data-anonymizer,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,19014452,172716,0.14,0
+postgres,dellstore,--inserts --on-conflict-do-nothing,gopg-anonymiser,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,19014452,172716,0.2,0
+postgres,dellstore,--data-only,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,6654755,172716,0.0,
+postgres,dellstore,--data-only,ghostdump,masked,,0,0,0,6654755,172716,0.19,
+postgres,dellstore,--data-only,first-paper,masked,,0,1,0,6654755,172716,0.21,
+postgres,dellstore,--data-only,nxs-data-anonymizer,masked,,0,0,0,6654755,172716,49.09,0
+postgres,dellstore,--data-only,gopg-anonymiser,masked,,0,0,0,6654755,172716,0.27,0
+postgres,dellstore,--data-only --column-inserts,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,25704861,172716,0.01,
+postgres,dellstore,--data-only --column-inserts,ghostdump,masked,,0,0,0,25704861,172716,0.56,
+postgres,dellstore,--data-only --column-inserts,first-paper,altered,1 table(s): customers,1,1,0,25704861,172716,1.07,
+postgres,dellstore,--data-only --column-inserts,nxs-data-anonymizer,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,25704861,172716,0.29,0
+postgres,dellstore,--data-only --column-inserts,gopg-anonymiser,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,25704861,172716,0.37,0
+postgres,dellstore,--data-only --inserts,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,15031061,172716,0.01,
+postgres,dellstore,--data-only --inserts,ghostdump,refused,"error: table `customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 47 o",0,0,65,15031061,172716,0.01,
+postgres,dellstore,--data-only --inserts,first-paper,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",1,1,0,15031061,172716,0.88,
+postgres,dellstore,--data-only --inserts,nxs-data-anonymizer,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,15031061,172716,0.1,0
+postgres,dellstore,--data-only --inserts,gopg-anonymiser,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,15031061,172716,0.16,0
+postgres,adventureworks,default,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,89504964,759240,0.06,
+postgres,adventureworks,default,ghostdump,masked,,0,0,0,89504964,759240,0.81,
+postgres,adventureworks,default,first-paper,altered,"6 table(s): person.countryregion, person.stateprovince, production.culture",6,1,0,89504964,759240,1.92,
+postgres,adventureworks,default,nxs-data-anonymizer,masked,,0,0,0,89504964,759240,88.51,0
+postgres,adventureworks,default,gopg-anonymiser,altered,"47 table(s): production.document, production.illustration, production.location",47,0,0,89504964,759240,0.37,0
+postgres,adventureworks,--inserts,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,137564537,759240,0.07,
+postgres,adventureworks,--inserts,ghostdump,masked,,0,0,0,137564537,759240,2.66,
+postgres,adventureworks,--inserts,first-paper,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",23,125370,0,137564537,759240,5.01,
+postgres,adventureworks,--inserts,nxs-data-anonymizer,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,137564537,759240,1.38,0
+postgres,adventureworks,--inserts,gopg-anonymiser,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",47,0,0,137564537,759240,0.47,0
+postgres,adventureworks,--column-inserts,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,234839063,759240,0.18,
+postgres,adventureworks,--column-inserts,ghostdump,masked,,0,0,0,234839063,759240,5.13,
+postgres,adventureworks,--column-inserts,first-paper,altered,"23 table(s): humanresources.employeedepartmenthistory, humanresources.jobcandidate, person.countryregion",23,125370,0,234839063,759240,14.5,
+postgres,adventureworks,--column-inserts,nxs-data-anonymizer,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,234839063,759240,1.88,0
+postgres,adventureworks,--column-inserts,gopg-anonymiser,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",47,0,0,234839063,759240,0.67,0
+postgres,adventureworks,--rows-per-insert=100,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,104920778,759240,0.04,
+postgres,adventureworks,--rows-per-insert=100,ghostdump,masked,,0,0,0,104920778,759240,2.77,
+postgres,adventureworks,--rows-per-insert=100,first-paper,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",23,1301,0,104920778,759240,5.0,
+postgres,adventureworks,--rows-per-insert=100,nxs-data-anonymizer,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,104920778,759240,1.17,0
+postgres,adventureworks,--rows-per-insert=100,gopg-anonymiser,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",47,1,0,104920778,759240,0.52,0
+postgres,adventureworks,--inserts --on-conflict-do-nothing,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,155027057,759240,0.09,
+postgres,adventureworks,--inserts --on-conflict-do-nothing,ghostdump,masked,,0,0,0,155027057,759240,3.76,
+postgres,adventureworks,--inserts --on-conflict-do-nothing,first-paper,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",23,125370,0,155027057,759240,6.04,
+postgres,adventureworks,--inserts --on-conflict-do-nothing,nxs-data-anonymizer,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,155027057,759240,2.33,0
+postgres,adventureworks,--inserts --on-conflict-do-nothing,gopg-anonymiser,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",47,0,0,155027057,759240,0.34,0
+postgres,adventureworks,--data-only,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,89237086,759240,0.04,
+postgres,adventureworks,--data-only,ghostdump,masked,,0,0,0,89237086,759240,1.5,
+postgres,adventureworks,--data-only,first-paper,altered,"6 table(s): person.countryregion, person.stateprovince, production.culture",6,1,0,89237086,759240,2.48,
+postgres,adventureworks,--data-only,nxs-data-anonymizer,masked,,0,0,0,89237086,759240,104.41,0
+postgres,adventureworks,--data-only,gopg-anonymiser,altered,"41 table(s): production.document, production.illustration, production.location",41,0,0,89237086,759240,0.48,0
+postgres,adventureworks,--data-only --column-inserts,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,234571185,759240,0.09,
+postgres,adventureworks,--data-only --column-inserts,ghostdump,masked,,0,0,0,234571185,759240,4.7,
+postgres,adventureworks,--data-only --column-inserts,first-paper,altered,"23 table(s): humanresources.employeedepartmenthistory, humanresources.jobcandidate, person.countryregion",23,125370,0,234571185,759240,13.97,
+postgres,adventureworks,--data-only --column-inserts,nxs-data-anonymizer,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,234571185,759240,2.13,0
+postgres,adventureworks,--data-only --column-inserts,gopg-anonymiser,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",41,0,0,234571185,759240,0.24,0
+postgres,adventureworks,--data-only --inserts,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,137296659,759240,0.06,
+postgres,adventureworks,--data-only --inserts,ghostdump,refused,"error: table `person` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 20830 o",0,0,65,137296659,759240,0.19,
+postgres,adventureworks,--data-only --inserts,first-paper,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",23,125370,0,137296659,759240,8.91,
+postgres,adventureworks,--data-only --inserts,nxs-data-anonymizer,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,137296659,759240,0.9,0
+postgres,adventureworks,--data-only --inserts,gopg-anonymiser,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",41,0,0,137296659,759240,0.38,0
+postgres,employees,default,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,141504583,3919015,0.06,0
+postgres,employees,default,ghostdump,masked,,0,0,0,141504583,3919015,1.3,7
+postgres,employees,default,first-paper,masked,,0,1,0,141504583,3919015,3.12,5
+postgres,employees,default,nxs-data-anonymizer,masked,,0,0,0,141504583,3919015,313.58,0
+postgres,employees,default,gopg-anonymiser,masked,,0,0,0,141504583,3919015,2.85,0
+postgres,employees,--inserts,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,321223378,3919015,0.14,0
+postgres,employees,--inserts,ghostdump,masked,,0,0,0,321223378,3919015,16.28,7
+postgres,employees,--inserts,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,321223378,3919015,10.44,5
+postgres,employees,--inserts,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,321223378,3919015,2.42,0
+postgres,employees,--inserts,gopg-anonymiser,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,321223378,3919015,4.82,0
+postgres,employees,--column-inserts,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,473915732,3919015,0.35,0
+postgres,employees,--column-inserts,ghostdump,masked,,0,0,0,473915732,3919015,7.8,7
+postgres,employees,--column-inserts,first-paper,masked,,0,1,0,473915732,3919015,24.46,5
+postgres,employees,--column-inserts,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,473915732,3919015,4.2,0
+postgres,employees,--column-inserts,gopg-anonymiser,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,473915732,3919015,8.75,0
+postgres,employees,--rows-per-insert=100,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,189929302,3919015,0.12,0
+postgres,employees,--rows-per-insert=100,ghostdump,masked,,0,0,0,189929302,3919015,2.9,7
+postgres,employees,--rows-per-insert=100,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,189929302,3919015,7.47,5
+postgres,employees,--rows-per-insert=100,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,189929302,3919015,1.43,0
+postgres,employees,--rows-per-insert=100,gopg-anonymiser,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,189929302,3919015,4.61,0
+postgres,employees,--inserts --on-conflict-do-nothing,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,411360723,3919015,0.17,0
+postgres,employees,--inserts --on-conflict-do-nothing,ghostdump,masked,,0,0,0,411360723,3919015,10.52,7
+postgres,employees,--inserts --on-conflict-do-nothing,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,411360723,3919015,17.75,5
+postgres,employees,--inserts --on-conflict-do-nothing,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,411360723,3919015,3.71,0
+postgres,employees,--inserts --on-conflict-do-nothing,gopg-anonymiser,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,411360723,3919015,6.2,0
+postgres,employees,--data-only,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,141499218,3919015,0.08,0
+postgres,employees,--data-only,ghostdump,masked,,0,0,0,141499218,3919015,3.53,7
+postgres,employees,--data-only,first-paper,masked,,0,1,0,141499218,3919015,5.26,5
+postgres,employees,--data-only,nxs-data-anonymizer,masked,,0,0,0,141499218,3919015,320.2,0
+postgres,employees,--data-only,gopg-anonymiser,masked,,0,0,0,141499218,3919015,4.69,0
+postgres,employees,--data-only --column-inserts,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,473910367,3919015,0.15,0
+postgres,employees,--data-only --column-inserts,ghostdump,masked,,0,0,0,473910367,3919015,9.19,7
+postgres,employees,--data-only --column-inserts,first-paper,masked,,0,1,0,473910367,3919015,15.27,5
+postgres,employees,--data-only --column-inserts,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,473910367,3919015,3.86,0
+postgres,employees,--data-only --column-inserts,gopg-anonymiser,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,473910367,3919015,3.19,0
+postgres,employees,--data-only --inserts,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,321218013,3919015,0.17,0
+postgres,employees,--data-only --inserts,ghostdump,refused,"error: table `employees` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 40 o",0,0,65,321218013,3919015,0.0,3
+postgres,employees,--data-only --inserts,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,321218013,3919015,10.19,5
+postgres,employees,--data-only --inserts,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,321218013,3919015,1.74,0
+postgres,employees,--data-only --inserts,gopg-anonymiser,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,321218013,3919015,3.13,0
+mysql,sakila,default,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3299806,47273,0.2,
+mysql,sakila,default,nxs-data-anonymizer,masked,,0,0,0,3299806,47273,2.3,0
+mysql,sakila,default,myanon,masked,,0,0,0,3299806,47273,0.09,0
+mysql,sakila,--complete-insert,first-paper,altered,"6 table(s): city, country, film",6,1,0,3301212,47273,0.1,
+mysql,sakila,--complete-insert,nxs-data-anonymizer,masked,,0,0,0,3301212,47273,2.72,0
+mysql,sakila,--complete-insert,myanon,masked,,0,0,0,3301212,47273,0.05,0
+mysql,sakila,--skip-extended-insert,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,4730371,47273,0.31,
+mysql,sakila,--skip-extended-insert,nxs-data-anonymizer,masked,,0,0,0,4730371,47273,3.2,0
+mysql,sakila,--skip-extended-insert,myanon,masked,,0,0,0,4730371,47273,0.06,0
+mysql,sakila,--hex-blob,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3299806,47273,0.14,
+mysql,sakila,--hex-blob,nxs-data-anonymizer,masked,,0,0,0,3299806,47273,2.45,0
+mysql,sakila,--hex-blob,myanon,masked,,0,0,0,3299806,47273,0.06,0
+mysql,sakila,--insert-ignore,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3299950,47273,0.14,
+mysql,sakila,--insert-ignore,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299950,47273,0.04,0
+mysql,sakila,--insert-ignore,myanon,masked,,0,0,0,3299950,47273,0.03,0
+mysql,sakila,--replace,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,1,0,3299824,47273,0.15,
+mysql,sakila,--replace,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299824,47273,0.05,0
+mysql,sakila,--replace,myanon,masked,,0,0,0,3299824,47273,0.05,0
+mysql,sakila,--skip-quote-names,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3298188,47273,0.16,
+mysql,sakila,--skip-quote-names,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values)",15,0,0,3298188,47273,0.01,1
+mysql,sakila,--skip-quote-names,myanon,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3298188,47273,0.03,13
+mysql,sakila,--compatible=ansi,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,4,0,3297887,47273,0.12,
+mysql,sakila,--compatible=ansi,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,3,0,3297887,47273,0.02,0
+mysql,sakila,--compatible=ansi,myanon,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,3,0,3297887,47273,0.05,13
+mysql,sakila,--compact,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,6,0,3292839,47273,0.13,
+mysql,sakila,--compact,nxs-data-anonymizer,masked,,0,0,0,3292839,47273,1.65,0
+mysql,sakila,--compact,myanon,masked,,0,0,0,3292839,47273,0.03,0
+mysql,sakila,--no-create-info --complete-insert,first-paper,altered,"6 table(s): city, country, film",6,1,0,3273587,47273,0.13,
+mysql,sakila,--no-create-info --complete-insert,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3273587,47273,0.02,0
+mysql,sakila,--no-create-info --complete-insert,myanon,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3273587,47273,0.02,13
+mysql,sakila,--no-create-info,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3272181,47273,0.11,
+mysql,sakila,--no-create-info,nxs-data-anonymizer,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3272181,47273,0.02,0
+mysql,sakila,--no-create-info,myanon,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3272181,47273,0.03,13
+mysql,sakila,default,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299806,47273,0.0,0
+mysql,sakila,default,ghostdump,masked,,0,0,0,3299806,47273,0.04,10
+mysql,sakila,default,anonymize-mysqldump,masked,,0,0,0,3299806,47273,0.34,0
+mysql,sakila,--complete-insert,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3301212,47273,0.0,0
+mysql,sakila,--complete-insert,ghostdump,masked,,0,0,0,3301212,47273,0.06,10
+mysql,sakila,--complete-insert,anonymize-mysqldump,masked,,0,0,0,3301212,47273,0.32,0
+mysql,sakila,--skip-extended-insert,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4730371,47273,0.0,0
+mysql,sakila,--skip-extended-insert,ghostdump,masked,,0,0,0,4730371,47273,0.06,10
+mysql,sakila,--skip-extended-insert,anonymize-mysqldump,masked,,0,0,0,4730371,47273,3.02,0
+mysql,sakila,--hex-blob,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299806,47273,0.0,0
+mysql,sakila,--hex-blob,ghostdump,masked,,0,0,0,3299806,47273,0.04,10
+mysql,sakila,--hex-blob,anonymize-mysqldump,masked,,0,0,0,3299806,47273,0.29,0
+mysql,sakila,--insert-ignore,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299950,47273,0.0,0
+mysql,sakila,--insert-ignore,ghostdump,masked,,0,0,0,3299950,47273,0.04,10
+mysql,sakila,--insert-ignore,anonymize-mysqldump,masked,,0,0,0,3299950,47273,0.28,0
+mysql,sakila,--replace,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299824,47273,0.0,0
+mysql,sakila,--replace,ghostdump,masked,,0,0,0,3299824,47273,0.05,10
+mysql,sakila,--replace,anonymize-mysqldump,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3299824,47273,0.04,0
+mysql,sakila,--skip-quote-names,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3298188,47273,0.0,0
+mysql,sakila,--skip-quote-names,ghostdump,masked,,0,0,0,3298188,47273,0.04,10
+mysql,sakila,--skip-quote-names,anonymize-mysqldump,masked,,0,0,0,3298188,47273,0.33,0
+mysql,sakila,--compatible=ansi,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,3,0,3297887,47273,0.0,0
+mysql,sakila,--compatible=ansi,ghostdump,masked,,0,3,0,3297887,47273,0.09,10
+mysql,sakila,--compatible=ansi,anonymize-mysqldump,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,3,0,3297887,47273,0.04,18
+mysql,sakila,--compact,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3292839,47273,0.0,0
+mysql,sakila,--compact,ghostdump,masked,,0,0,0,3292839,47273,0.04,10
+mysql,sakila,--compact,anonymize-mysqldump,masked,,0,0,0,3292839,47273,0.32,0
+mysql,sakila,--no-create-info --complete-insert,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3273587,47273,0.0,0
+mysql,sakila,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,3273587,47273,0.04,10
+mysql,sakila,--no-create-info --complete-insert,anonymize-mysqldump,masked,,0,0,0,3273587,47273,0.27,0
+mysql,sakila,--no-create-info,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3272181,47273,0.0,0
+mysql,sakila,--no-create-info,ghostdump,refused,"error: table `actor` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 24 of th",0,0,65,3272181,47273,0.0,6
+mysql,sakila,--no-create-info,anonymize-mysqldump,masked,,0,0,0,3272181,47273,0.26,0
+mysql,chinook,default,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,470546,15607,0.06,
+mysql,chinook,default,nxs-data-anonymizer,masked,,0,0,0,470546,15607,0.67,0
+mysql,chinook,default,myanon,masked,,0,0,0,470546,15607,0.01,0
+mysql,chinook,--complete-insert,first-paper,altered,"4 table(s): Album, Artist, Employee",4,107,0,471317,15607,0.03,
+mysql,chinook,--complete-insert,nxs-data-anonymizer,masked,,0,0,0,471317,15607,0.69,0
+mysql,chinook,--complete-insert,myanon,masked,,0,0,0,471317,15607,0.01,0
+mysql,chinook,--skip-extended-insert,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,114,0,991738,15607,0.14,
+mysql,chinook,--skip-extended-insert,nxs-data-anonymizer,masked,,0,0,0,991738,15607,1.02,0
+mysql,chinook,--skip-extended-insert,myanon,masked,,0,0,0,991738,15607,0.02,0
+mysql,chinook,--hex-blob,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,470546,15607,0.05,
+mysql,chinook,--hex-blob,nxs-data-anonymizer,masked,,0,0,0,470546,15607,0.82,0
+mysql,chinook,--hex-blob,myanon,masked,,0,0,0,470546,15607,0.01,0
+mysql,chinook,--insert-ignore,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,470634,15607,0.07,
+mysql,chinook,--insert-ignore,nxs-data-anonymizer,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470634,15607,0.02,0
+mysql,chinook,--insert-ignore,myanon,masked,,0,0,0,470634,15607,0.01,0
+mysql,chinook,--replace,first-paper,leak,313 value(s) in the text,11,24,0,470557,15607,0.05,
+mysql,chinook,--replace,nxs-data-anonymizer,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470557,15607,0.04,0
+mysql,chinook,--replace,myanon,masked,,0,0,0,470557,15607,0.02,0
+mysql,chinook,--skip-quote-names,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,470140,15607,0.06,
+mysql,chinook,--skip-quote-names,nxs-data-anonymizer,altered,"10 table(s): Artist, Customer, Employee",10,0,0,470140,15607,0.03,1
+mysql,chinook,--skip-quote-names,myanon,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470140,15607,0.01,17
+mysql,chinook,--compatible=ansi,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,469410,15607,0.05,
+mysql,chinook,--compatible=ansi,nxs-data-anonymizer,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,469410,15607,0.02,0
+mysql,chinook,--compatible=ansi,myanon,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,469410,15607,0.01,17
+mysql,chinook,--compact,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,466338,15607,0.06,
+mysql,chinook,--compact,nxs-data-anonymizer,masked,,0,0,0,466338,15607,0.85,0
+mysql,chinook,--compact,myanon,masked,,0,0,0,466338,15607,0.01,0
+mysql,chinook,--no-create-info --complete-insert,first-paper,altered,"4 table(s): Album, Artist, Employee",4,107,0,461821,15607,0.06,
+mysql,chinook,--no-create-info --complete-insert,nxs-data-anonymizer,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,461821,15607,0.01,0
+mysql,chinook,--no-create-info --complete-insert,myanon,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,461821,15607,0.01,17
+mysql,chinook,--no-create-info,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,107,0,461050,15607,0.07,
+mysql,chinook,--no-create-info,nxs-data-anonymizer,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,461050,15607,0.02,0
+mysql,chinook,--no-create-info,myanon,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,461050,15607,0.01,17
+mysql,chinook,default,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470546,15607,0.0,0
+mysql,chinook,default,ghostdump,masked,,0,0,0,470546,15607,0.01,9
+mysql,chinook,default,anonymize-mysqldump,masked,,0,0,0,470546,15607,0.1,0
+mysql,chinook,--complete-insert,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,471317,15607,0.0,0
+mysql,chinook,--complete-insert,ghostdump,masked,,0,0,0,471317,15607,0.01,9
+mysql,chinook,--complete-insert,anonymize-mysqldump,masked,,0,0,0,471317,15607,0.07,0
+mysql,chinook,--skip-extended-insert,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,991738,15607,0.0,0
+mysql,chinook,--skip-extended-insert,ghostdump,masked,,0,0,0,991738,15607,0.02,9
+mysql,chinook,--skip-extended-insert,anonymize-mysqldump,masked,,0,0,0,991738,15607,0.92,0
+mysql,chinook,--hex-blob,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470546,15607,0.0,0
+mysql,chinook,--hex-blob,ghostdump,masked,,0,0,0,470546,15607,0.01,9
+mysql,chinook,--hex-blob,anonymize-mysqldump,masked,,0,0,0,470546,15607,0.08,0
+mysql,chinook,--insert-ignore,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470634,15607,0.0,0
+mysql,chinook,--insert-ignore,ghostdump,masked,,0,0,0,470634,15607,0.01,9
+mysql,chinook,--insert-ignore,anonymize-mysqldump,masked,,0,0,0,470634,15607,0.08,0
+mysql,chinook,--replace,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470557,15607,0.0,0
+mysql,chinook,--replace,ghostdump,masked,,0,0,0,470557,15607,0.01,9
+mysql,chinook,--replace,anonymize-mysqldump,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470557,15607,0.01,0
+mysql,chinook,--skip-quote-names,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,470140,15607,0.0,0
+mysql,chinook,--skip-quote-names,ghostdump,masked,,0,0,0,470140,15607,0.01,9
+mysql,chinook,--skip-quote-names,anonymize-mysqldump,masked,,0,0,0,470140,15607,0.08,0
+mysql,chinook,--compatible=ansi,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,469410,15607,0.0,0
+mysql,chinook,--compatible=ansi,ghostdump,masked,,0,0,0,469410,15607,0.02,9
+mysql,chinook,--compatible=ansi,anonymize-mysqldump,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,469410,15607,0.01,11
+mysql,chinook,--compact,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,466338,15607,0.0,0
+mysql,chinook,--compact,ghostdump,masked,,0,0,0,466338,15607,0.01,9
+mysql,chinook,--compact,anonymize-mysqldump,masked,,0,0,0,466338,15607,0.07,0
+mysql,chinook,--no-create-info --complete-insert,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,461821,15607,0.0,0
+mysql,chinook,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,461821,15607,0.01,9
+mysql,chinook,--no-create-info --complete-insert,anonymize-mysqldump,masked,,0,0,0,461821,15607,0.08,0
+mysql,chinook,--no-create-info,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,461050,15607,0.0,0
+mysql,chinook,--no-create-info,ghostdump,refused,"error: table `Customer` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 44 of",0,0,65,461050,15607,0.0,5
+mysql,chinook,--no-create-info,anonymize-mysqldump,masked,,0,0,0,461050,15607,0.06,0
+mysql,northwind,default,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,71754,511,0.05,
+mysql,northwind,default,nxs-data-anonymizer,masked,,0,0,0,71754,511,0.21,0
+mysql,northwind,default,myanon,masked,,0,0,0,71754,511,0.01,4
+mysql,northwind,--complete-insert,first-paper,altered,"7 table(s): inventory_transactions, invoices, order_details",7,1,0,74265,511,0.02,
+mysql,northwind,--complete-insert,nxs-data-anonymizer,masked,,0,0,0,74265,511,0.19,0
+mysql,northwind,--complete-insert,myanon,masked,,0,0,0,74265,511,0.0,4
+mysql,northwind,--skip-extended-insert,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",11,1,0,90477,511,0.01,
+mysql,northwind,--skip-extended-insert,nxs-data-anonymizer,masked,,0,0,0,90477,511,0.19,0
+mysql,northwind,--skip-extended-insert,myanon,masked,,0,0,0,90477,511,0.0,4
+mysql,northwind,--hex-blob,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,71754,511,0.03,
+mysql,northwind,--hex-blob,nxs-data-anonymizer,masked,,0,0,0,71754,511,0.14,0
+mysql,northwind,--hex-blob,myanon,masked,,0,0,0,71754,511,0.01,4
+mysql,northwind,--insert-ignore,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,71914,511,0.01,
+mysql,northwind,--insert-ignore,nxs-data-anonymizer,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71914,511,0.01,0
+mysql,northwind,--insert-ignore,myanon,masked,,0,0,0,71914,511,0.0,4
+mysql,northwind,--replace,first-paper,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,1,0,71774,511,0.01,
+mysql,northwind,--replace,nxs-data-anonymizer,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71774,511,0.02,0
+mysql,northwind,--replace,myanon,masked,,0,0,0,71774,511,0.0,4
+mysql,northwind,--skip-quote-names,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,70664,511,0.01,
+mysql,northwind,--skip-quote-names,nxs-data-anonymizer,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",19,0,0,70664,511,0.02,1
+mysql,northwind,--skip-quote-names,myanon,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,70664,511,0.0,25
+mysql,northwind,--compatible=ansi,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,70336,511,0.01,
+mysql,northwind,--compatible=ansi,nxs-data-anonymizer,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,70336,511,0.01,0
+mysql,northwind,--compatible=ansi,myanon,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,70336,511,0.0,25
+mysql,northwind,--compact,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,7,0,64418,511,0.01,
+mysql,northwind,--compact,nxs-data-anonymizer,masked,,0,0,0,64418,511,0.19,0
+mysql,northwind,--compact,myanon,masked,,0,0,0,64418,511,0.0,4
+mysql,northwind,--no-create-info --complete-insert,first-paper,altered,"7 table(s): inventory_transactions, invoices, order_details",7,1,0,55213,511,0.03,
+mysql,northwind,--no-create-info --complete-insert,nxs-data-anonymizer,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,55213,511,0.01,0
+mysql,northwind,--no-create-info --complete-insert,myanon,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,55213,511,0.0,25
+mysql,northwind,--no-create-info,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,52702,511,0.01,
+mysql,northwind,--no-create-info,nxs-data-anonymizer,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,52702,511,0.01,0
+mysql,northwind,--no-create-info,myanon,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,52702,511,0.0,25
+mysql,northwind,default,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71754,511,0.0,0
+mysql,northwind,default,ghostdump,masked,,0,0,0,71754,511,0.01,10
+mysql,northwind,default,anonymize-mysqldump,masked,,0,0,0,71754,511,0.05,0
+mysql,northwind,--complete-insert,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,74265,511,0.0,0
+mysql,northwind,--complete-insert,ghostdump,masked,,0,0,0,74265,511,0.01,10
+mysql,northwind,--complete-insert,anonymize-mysqldump,masked,,0,0,0,74265,511,0.02,0
+mysql,northwind,--skip-extended-insert,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,90477,511,0.0,0
+mysql,northwind,--skip-extended-insert,ghostdump,masked,,0,0,0,90477,511,0.01,10
+mysql,northwind,--skip-extended-insert,anonymize-mysqldump,masked,,0,0,0,90477,511,0.09,0
+mysql,northwind,--hex-blob,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71754,511,0.0,0
+mysql,northwind,--hex-blob,ghostdump,masked,,0,0,0,71754,511,0.01,10
+mysql,northwind,--hex-blob,anonymize-mysqldump,masked,,0,0,0,71754,511,0.02,0
+mysql,northwind,--insert-ignore,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71914,511,0.0,0
+mysql,northwind,--insert-ignore,ghostdump,masked,,0,0,0,71914,511,0.01,10
+mysql,northwind,--insert-ignore,anonymize-mysqldump,masked,,0,0,0,71914,511,0.03,0
+mysql,northwind,--replace,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71774,511,0.0,0
+mysql,northwind,--replace,ghostdump,masked,,0,0,0,71774,511,0.0,10
+mysql,northwind,--replace,anonymize-mysqldump,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,71774,511,0.02,0
+mysql,northwind,--skip-quote-names,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,70664,511,0.0,0
+mysql,northwind,--skip-quote-names,ghostdump,masked,,0,0,0,70664,511,0.01,10
+mysql,northwind,--skip-quote-names,anonymize-mysqldump,masked,,0,0,0,70664,511,0.02,0
+mysql,northwind,--compatible=ansi,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,70336,511,0.0,0
+mysql,northwind,--compatible=ansi,ghostdump,masked,,0,0,0,70336,511,0.0,10
+mysql,northwind,--compatible=ansi,anonymize-mysqldump,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,70336,511,0.01,20
+mysql,northwind,--compact,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,64418,511,0.0,0
+mysql,northwind,--compact,ghostdump,masked,,0,0,0,64418,511,0.0,10
+mysql,northwind,--compact,anonymize-mysqldump,masked,,0,0,0,64418,511,0.01,0
+mysql,northwind,--no-create-info --complete-insert,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,55213,511,0.0,0
+mysql,northwind,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,55213,511,0.0,10
+mysql,northwind,--no-create-info --complete-insert,anonymize-mysqldump,masked,,0,0,0,55213,511,0.02,0
+mysql,northwind,--no-create-info,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,52702,511,0.0,0
+mysql,northwind,--no-create-info,ghostdump,refused,"error: table `customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 24 o",0,0,65,52702,511,0.0,6
+mysql,northwind,--no-create-info,anonymize-mysqldump,masked,,0,0,0,52702,511,0.01,0
+mysql,dellstore,default,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691296,172716,0.0,0
+mysql,dellstore,default,ghostdump,masked,,0,0,0,7691296,172716,0.12,7
+mysql,dellstore,default,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7691296,172716,0.26,5
+mysql,dellstore,default,nxs-data-anonymizer,masked,,0,0,0,7691296,172716,41.14,0
+mysql,dellstore,default,anonymize-mysqldump,masked,,0,0,0,7691296,172716,0.96,0
+mysql,dellstore,default,myanon,masked,,0,0,0,7691296,172716,0.07,0
+mysql,dellstore,--complete-insert,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7692653,172716,0.0,0
+mysql,dellstore,--complete-insert,ghostdump,masked,,0,0,0,7692653,172716,0.14,7
+mysql,dellstore,--complete-insert,first-paper,masked,,0,1,0,7692653,172716,0.27,5
+mysql,dellstore,--complete-insert,nxs-data-anonymizer,masked,,0,0,0,7692653,172716,40.27,0
+mysql,dellstore,--complete-insert,anonymize-mysqldump,masked,,0,0,0,7692653,172716,1.2,0
+mysql,dellstore,--complete-insert,myanon,masked,,0,0,0,7692653,172716,0.13,0
+mysql,dellstore,--skip-extended-insert,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,13232191,172716,0.01,0
+mysql,dellstore,--skip-extended-insert,ghostdump,masked,,0,0,0,13232191,172716,0.4,7
+mysql,dellstore,--skip-extended-insert,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,13232191,172716,0.62,5
+mysql,dellstore,--skip-extended-insert,nxs-data-anonymizer,masked,,0,0,0,13232191,172716,108.44,0
+mysql,dellstore,--skip-extended-insert,anonymize-mysqldump,masked,,0,0,0,13232191,172716,22.43,0
+mysql,dellstore,--skip-extended-insert,myanon,masked,,0,0,0,13232191,172716,0.1,0
+mysql,dellstore,--hex-blob,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691296,172716,0.01,0
+mysql,dellstore,--hex-blob,ghostdump,masked,,0,0,0,7691296,172716,0.14,7
+mysql,dellstore,--hex-blob,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7691296,172716,0.36,5
+mysql,dellstore,--hex-blob,nxs-data-anonymizer,masked,,0,0,0,7691296,172716,93.3,0
+mysql,dellstore,--hex-blob,anonymize-mysqldump,masked,,0,0,0,7691296,172716,3.04,0
+mysql,dellstore,--hex-blob,myanon,masked,,0,0,0,7691296,172716,0.27,0
+mysql,dellstore,--insert-ignore,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691392,172716,0.0,0
+mysql,dellstore,--insert-ignore,ghostdump,masked,,0,0,0,7691392,172716,0.25,7
+mysql,dellstore,--insert-ignore,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7691392,172716,0.48,5
+mysql,dellstore,--insert-ignore,nxs-data-anonymizer,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691392,172716,0.1,0
+mysql,dellstore,--insert-ignore,anonymize-mysqldump,masked,,0,0,0,7691392,172716,1.39,0
+mysql,dellstore,--insert-ignore,myanon,masked,,0,0,0,7691392,172716,0.14,0
+mysql,dellstore,--replace,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691308,172716,0.02,0
+mysql,dellstore,--replace,ghostdump,masked,,0,0,0,7691308,172716,0.44,7
+mysql,dellstore,--replace,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7691308,172716,0.51,5
+mysql,dellstore,--replace,nxs-data-anonymizer,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691308,172716,0.07,0
+mysql,dellstore,--replace,anonymize-mysqldump,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691308,172716,0.07,0
+mysql,dellstore,--replace,myanon,masked,,0,0,0,7691308,172716,0.1,0
+mysql,dellstore,--skip-quote-names,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691022,172716,0.0,0
+mysql,dellstore,--skip-quote-names,ghostdump,masked,,0,0,0,7691022,172716,0.25,7
+mysql,dellstore,--skip-quote-names,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7691022,172716,0.37,5
+mysql,dellstore,--skip-quote-names,nxs-data-anonymizer,altered,"7 table(s): cust_hist, customers, inventory",7,0,0,7691022,172716,0.03,1
+mysql,dellstore,--skip-quote-names,anonymize-mysqldump,masked,,0,0,0,7691022,172716,1.36,0
+mysql,dellstore,--skip-quote-names,myanon,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7691022,172716,0.1,10
+mysql,dellstore,--compatible=ansi,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7690274,172716,0.01,0
+mysql,dellstore,--compatible=ansi,ghostdump,masked,,0,0,0,7690274,172716,0.28,7
+mysql,dellstore,--compatible=ansi,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7690274,172716,0.34,5
+mysql,dellstore,--compatible=ansi,nxs-data-anonymizer,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7690274,172716,0.05,0
+mysql,dellstore,--compatible=ansi,anonymize-mysqldump,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7690274,172716,0.17,12
+mysql,dellstore,--compatible=ansi,myanon,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7690274,172716,0.13,10
+mysql,dellstore,--compact,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7687848,172716,0.0,0
+mysql,dellstore,--compact,ghostdump,masked,,0,0,0,7687848,172716,0.21,7
+mysql,dellstore,--compact,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7687848,172716,0.35,5
+mysql,dellstore,--compact,nxs-data-anonymizer,masked,,0,0,0,7687848,172716,55.86,0
+mysql,dellstore,--compact,anonymize-mysqldump,masked,,0,0,0,7687848,172716,0.96,0
+mysql,dellstore,--compact,myanon,masked,,0,0,0,7687848,172716,0.09,0
+mysql,dellstore,--no-create-info --complete-insert,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7687251,172716,0.01,0
+mysql,dellstore,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,7687251,172716,0.2,7
+mysql,dellstore,--no-create-info --complete-insert,first-paper,masked,,0,1,0,7687251,172716,0.79,5
+mysql,dellstore,--no-create-info --complete-insert,nxs-data-anonymizer,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7687251,172716,0.03,0
+mysql,dellstore,--no-create-info --complete-insert,anonymize-mysqldump,masked,,0,0,0,7687251,172716,1.62,0
+mysql,dellstore,--no-create-info --complete-insert,myanon,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7687251,172716,0.06,10
+mysql,dellstore,--no-create-info,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7685894,172716,0.0,0
+mysql,dellstore,--no-create-info,ghostdump,refused,"error: table `customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 45 o",0,0,65,7685894,172716,0.05,3
+mysql,dellstore,--no-create-info,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7685894,172716,0.5,5
+mysql,dellstore,--no-create-info,nxs-data-anonymizer,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7685894,172716,0.02,0
+mysql,dellstore,--no-create-info,anonymize-mysqldump,masked,,0,0,0,7685894,172716,1.34,0
+mysql,dellstore,--no-create-info,myanon,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7685894,172716,0.11,10
+mysql,adventureworks,--compact,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85362323,696718,0.03,0
+mysql,adventureworks,--compact,ghostdump,masked,,0,0,0,85362323,696718,0.9,11
+mysql,adventureworks,--compact,first-paper,leak,104803 value(s) in the text,70,21,0,85362323,696718,2.29,5
+mysql,adventureworks,--compact,nxs-data-anonymizer,altered,"7 table(s): contact, employee, product",7,24697,0,85362323,696718,48.33,0
+mysql,adventureworks,--compact,anonymize-mysqldump,masked,,0,0,0,85362323,696718,3.04,0
+mysql,adventureworks,--compact,myanon,masked,,0,0,0,85362323,696718,0.54,0
+mysql,adventureworks,default,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85384912,696718,0.06,0
+mysql,adventureworks,default,ghostdump,masked,,0,0,0,85384912,696718,1.36,11
+mysql,adventureworks,default,first-paper,leak,104803 value(s) in the text,70,21,0,85384912,696718,3.9,5
+mysql,adventureworks,default,nxs-data-anonymizer,altered,"7 table(s): contact, employee, product",7,24697,0,85384912,696718,124.94,0
+mysql,adventureworks,default,anonymize-mysqldump,masked,,0,0,0,85384912,696718,9.96,0
+mysql,adventureworks,default,myanon,masked,,0,0,0,85384912,696718,0.84,0
+mysql,adventureworks,--complete-insert,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85404468,696718,0.07,0
+mysql,adventureworks,--complete-insert,ghostdump,masked,,0,0,0,85404468,696718,1.8,11
+mysql,adventureworks,--complete-insert,first-paper,altered,"70 table(s): address, addresstype, awbuildversion",70,21,0,85404468,696718,3.78,5
+mysql,adventureworks,--complete-insert,nxs-data-anonymizer,altered,"7 table(s): contact, employee, product",7,24697,0,85404468,696718,127.39,0
+mysql,adventureworks,--complete-insert,anonymize-mysqldump,masked,,0,0,0,85404468,696718,9.78,0
+mysql,adventureworks,--complete-insert,myanon,masked,,0,0,0,85404468,696718,1.34,0
+mysql,adventureworks,--skip-extended-insert,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,112625893,696718,0.09,0
+mysql,adventureworks,--skip-extended-insert,ghostdump,masked,,0,0,0,112625893,696718,2.16,11
+mysql,adventureworks,--skip-extended-insert,first-paper,leak,104803 value(s) in the text,70,5,0,112625893,696718,7.63,5
+mysql,adventureworks,--skip-extended-insert,nxs-data-anonymizer,altered,"7 table(s): contact, employee, product",7,77698,0,112625893,696718,171.86,0
+mysql,adventureworks,--skip-extended-insert,anonymize-mysqldump,masked,,0,0,0,112625893,696718,163.59,0
+mysql,adventureworks,--skip-extended-insert,myanon,masked,,0,0,0,112625893,696718,1.16,0
+mysql,adventureworks,--hex-blob,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,87913640,696718,0.04,0
+mysql,adventureworks,--hex-blob,ghostdump,masked,,0,0,0,87913640,696718,1.68,11
+mysql,adventureworks,--hex-blob,first-paper,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",39,1,0,87913640,696718,4.33,5
+mysql,adventureworks,--hex-blob,nxs-data-anonymizer,altered,"28 table(s): address, addresstype, contact",28,0,0,87913640,696718,130.53,0
+mysql,adventureworks,--hex-blob,anonymize-mysqldump,masked,,0,0,0,87913640,696718,14.78,0
+mysql,adventureworks,--hex-blob,myanon,masked,,0,0,0,87913640,696718,2.61,0
+mysql,adventureworks,--insert-ignore,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85386032,696718,0.05,0
+mysql,adventureworks,--insert-ignore,ghostdump,masked,,0,0,0,85386032,696718,2.7,11
+mysql,adventureworks,--insert-ignore,first-paper,leak,104803 value(s) in the text,70,21,0,85386032,696718,12.2,5
+mysql,adventureworks,--insert-ignore,nxs-data-anonymizer,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85386032,696718,0.67,0
+mysql,adventureworks,--insert-ignore,anonymize-mysqldump,masked,,0,0,0,85386032,696718,13.69,0
+mysql,adventureworks,--insert-ignore,myanon,masked,,0,0,0,85386032,696718,1.44,0
+mysql,adventureworks,--replace,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85385052,696718,0.05,0
+mysql,adventureworks,--replace,ghostdump,masked,,0,0,0,85385052,696718,1.22,11
+mysql,adventureworks,--replace,first-paper,leak,65673 value(s) in the text,67,106,0,85385052,696718,1.42,5
+mysql,adventureworks,--replace,nxs-data-anonymizer,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85385052,696718,0.31,0
+mysql,adventureworks,--replace,anonymize-mysqldump,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85385052,696718,0.46,0
+mysql,adventureworks,--replace,myanon,masked,,0,0,0,85385052,696718,0.61,0
+mysql,adventureworks,--skip-quote-names,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85382846,696718,0.08,0
+mysql,adventureworks,--skip-quote-names,ghostdump,masked,,0,0,0,85382846,696718,1.67,11
+mysql,adventureworks,--skip-quote-names,first-paper,leak,104803 value(s) in the text,70,21,0,85382846,696718,3.01,5
+mysql,adventureworks,--skip-quote-names,nxs-data-anonymizer,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",69,0,0,85382846,696718,0.27,1
+mysql,adventureworks,--skip-quote-names,anonymize-mysqldump,masked,,0,0,0,85382846,696718,8.84,0
+mysql,adventureworks,--skip-quote-names,myanon,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85382846,696718,1.54,16
+mysql,adventureworks,--compatible=ansi,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85381152,696718,0.04,0
+mysql,adventureworks,--compatible=ansi,ghostdump,masked,,0,0,0,85381152,696718,1.2,11
+mysql,adventureworks,--compatible=ansi,first-paper,leak,104803 value(s) in the text,70,21,0,85381152,696718,4.59,5
+mysql,adventureworks,--compatible=ansi,nxs-data-anonymizer,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",69,0,0,85381152,696718,0.3,1
+mysql,adventureworks,--compatible=ansi,anonymize-mysqldump,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85381152,696718,0.79,140
+mysql,adventureworks,--compatible=ansi,myanon,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85381152,696718,0.84,16
+mysql,adventureworks,--no-create-info --complete-insert,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85357986,696718,0.05,0
+mysql,adventureworks,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,85357986,696718,0.98,11
+mysql,adventureworks,--no-create-info --complete-insert,first-paper,altered,"69 table(s): address, addresstype, awbuildversion",69,21,0,85357986,696718,4.42,5
+mysql,adventureworks,--no-create-info --complete-insert,nxs-data-anonymizer,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85357986,696718,0.21,0
+mysql,adventureworks,--no-create-info --complete-insert,anonymize-mysqldump,masked,,0,0,0,85357986,696718,7.33,0
+mysql,adventureworks,--no-create-info --complete-insert,myanon,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85357986,696718,0.85,16
+mysql,adventureworks,--no-create-info,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85338430,696718,0.05,0
+mysql,adventureworks,--no-create-info,ghostdump,refused,"error: table `address` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 24 of ",0,0,65,85338430,696718,0.01,7
+mysql,adventureworks,--no-create-info,first-paper,leak,104803 value(s) in the text,69,21,0,85338430,696718,2.81,5
+mysql,adventureworks,--no-create-info,nxs-data-anonymizer,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85338430,696718,0.33,0
+mysql,adventureworks,--no-create-info,anonymize-mysqldump,masked,,0,0,0,85338430,696718,6.42,0
+mysql,adventureworks,--no-create-info,myanon,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,85338430,696718,0.8,16
+mysql,employees,default,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168375946,3919015,7.27,
+mysql,employees,default,nxs-data-anonymizer,masked,,0,0,0,168375946,3919015,334.01,
+mysql,employees,default,myanon,masked,,0,0,0,168375946,3919015,2.35,
+mysql,employees,--complete-insert,first-paper,masked,,0,1,0,168383990,3919015,6.95,
+mysql,employees,--complete-insert,nxs-data-anonymizer,masked,,0,0,0,168383990,3919015,330.67,
+mysql,employees,--complete-insert,myanon,masked,,0,0,0,168383990,3919015,2.62,
+mysql,employees,--skip-extended-insert,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,289273752,3919015,18.68,
+mysql,employees,--skip-extended-insert,nxs-data-anonymizer,masked,,0,0,0,289273752,3919015,277.15,
+mysql,employees,--skip-extended-insert,myanon,masked,,0,0,0,289273752,3919015,3.12,
+mysql,employees,--hex-blob,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168375946,3919015,12.39,
+mysql,employees,--hex-blob,nxs-data-anonymizer,masked,,0,0,0,168375946,3919015,363.06,
+mysql,employees,--hex-blob,myanon,masked,,0,0,0,168375946,3919015,1.21,
+mysql,employees,--insert-ignore,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168377290,3919015,4.51,
+mysql,employees,--insert-ignore,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168377290,3919015,1.34,0
+mysql,employees,--insert-ignore,myanon,masked,,0,0,0,168377290,3919015,1.95,
+mysql,employees,--replace,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168376114,3919015,2.86,
+mysql,employees,--replace,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168376114,3919015,0.92,0
+mysql,employees,--replace,myanon,masked,,0,0,0,168376114,3919015,2.67,
+mysql,employees,--skip-quote-names,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168375302,3919015,7.18,
+mysql,employees,--skip-quote-names,nxs-data-anonymizer,altered,"5 table(s): dept_emp, dept_manager, employees",5,0,0,168375302,3919015,0.16,1
+mysql,employees,--skip-quote-names,myanon,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168375302,3919015,5.46,3
+mysql,employees,--compatible=ansi,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168374951,3919015,6.72,
+mysql,employees,--compatible=ansi,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168374951,3919015,0.52,0
+mysql,employees,--compatible=ansi,myanon,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168374951,3919015,1.29,3
+mysql,employees,--compact,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168372574,3919015,7.29,
+mysql,employees,--compact,nxs-data-anonymizer,masked,,0,0,0,168372574,3919015,312.82,
+mysql,employees,--compact,myanon,masked,,0,0,0,168372574,3919015,2.19,
+mysql,employees,--no-create-info --complete-insert,first-paper,masked,,0,1,0,168377316,3919015,8.85,
+mysql,employees,--no-create-info --complete-insert,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168377316,3919015,0.72,0
+mysql,employees,--no-create-info --complete-insert,myanon,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168377316,3919015,2.4,3
+mysql,employees,--no-create-info,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,168369272,3919015,10.25,
+mysql,employees,--no-create-info,nxs-data-anonymizer,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168369272,3919015,0.82,0
+mysql,employees,--no-create-info,myanon,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168369272,3919015,1.55,3
+mysql,employees,default,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168375946,3919015,0.07,0
+mysql,employees,default,ghostdump,masked,,0,0,0,168375946,3919015,2.12,7
+mysql,employees,default,anonymize-mysqldump,masked,,0,0,0,168375946,3919015,10.79,0
+mysql,employees,--complete-insert,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168383990,3919015,0.08,0
+mysql,employees,--complete-insert,ghostdump,masked,,0,0,0,168383990,3919015,2.03,7
+mysql,employees,--complete-insert,anonymize-mysqldump,masked,,0,0,0,168383990,3919015,10.77,0
+mysql,employees,--skip-extended-insert,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,289273752,3919015,0.1,0
+mysql,employees,--skip-extended-insert,ghostdump,masked,,0,0,0,289273752,3919015,4.45,7
+mysql,employees,--skip-extended-insert,anonymize-mysqldump,masked,,0,0,0,289273752,3919015,160.34,0
+mysql,employees,--hex-blob,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168375946,3919015,0.07,0
+mysql,employees,--hex-blob,ghostdump,masked,,0,0,0,168375946,3919015,1.92,7
+mysql,employees,--hex-blob,anonymize-mysqldump,masked,,0,0,0,168375946,3919015,17.66,0
+mysql,employees,--insert-ignore,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168377290,3919015,0.13,0
+mysql,employees,--insert-ignore,ghostdump,masked,,0,0,0,168377290,3919015,3.35,7
+mysql,employees,--insert-ignore,anonymize-mysqldump,masked,,0,0,0,168377290,3919015,16.05,0
+mysql,employees,--replace,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168376114,3919015,0.09,0
+mysql,employees,--replace,ghostdump,masked,,0,0,0,168376114,3919015,3.66,7
+mysql,employees,--replace,anonymize-mysqldump,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168376114,3919015,0.33,0
+mysql,employees,--skip-quote-names,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168375302,3919015,0.07,0
+mysql,employees,--skip-quote-names,ghostdump,masked,,0,0,0,168375302,3919015,2.05,7
+mysql,employees,--skip-quote-names,anonymize-mysqldump,masked,,0,0,0,168375302,3919015,5.5,0
+mysql,employees,--compatible=ansi,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168374951,3919015,0.06,0
+mysql,employees,--compatible=ansi,ghostdump,masked,,0,0,0,168374951,3919015,2.34,7
+mysql,employees,--compatible=ansi,anonymize-mysqldump,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168374951,3919015,0.58,168
+mysql,employees,--compact,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168372574,3919015,0.06,0
+mysql,employees,--compact,ghostdump,masked,,0,0,0,168372574,3919015,2.0,7
+mysql,employees,--compact,anonymize-mysqldump,masked,,0,0,0,168372574,3919015,6.71,0
+mysql,employees,--no-create-info --complete-insert,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168377316,3919015,0.09,0
+mysql,employees,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,168377316,3919015,2.62,7
+mysql,employees,--no-create-info --complete-insert,anonymize-mysqldump,masked,,0,0,0,168377316,3919015,6.84,0
+mysql,employees,--no-create-info,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,168369272,3919015,0.07,0
+mysql,employees,--no-create-info,ghostdump,refused,"error: table `employees` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 67 o",0,0,65,168369272,3919015,0.15,3
+mysql,employees,--no-create-info,anonymize-mysqldump,masked,,0,0,0,168369272,3919015,6.41,0
+mariadb,sakila,default,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3347414,47273,0.01,
+mariadb,sakila,default,ghostdump,masked,,0,0,0,3347414,47273,0.09,
+mariadb,sakila,default,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3347414,47273,0.11,
+mariadb,sakila,--complete-insert,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3348820,47273,0.01,
+mariadb,sakila,--complete-insert,ghostdump,masked,,0,0,0,3348820,47273,0.06,
+mariadb,sakila,--complete-insert,first-paper,altered,"6 table(s): city, country, film",6,1,0,3348820,47273,0.25,
+mariadb,sakila,--skip-extended-insert,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4730724,47273,0.0,
+mariadb,sakila,--skip-extended-insert,ghostdump,masked,,0,0,0,4730724,47273,0.1,
+mariadb,sakila,--skip-extended-insert,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,4730724,47273,0.47,
+mariadb,sakila,--hex-blob,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3347414,47273,0.0,
+mariadb,sakila,--hex-blob,ghostdump,masked,,0,0,0,3347414,47273,0.05,
+mariadb,sakila,--hex-blob,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3347414,47273,0.15,
+mariadb,sakila,--insert-ignore,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3347540,47273,0.01,
+mariadb,sakila,--insert-ignore,ghostdump,masked,,0,0,0,3347540,47273,0.05,
+mariadb,sakila,--insert-ignore,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3347540,47273,0.14,
+mariadb,sakila,--replace,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3347432,47273,0.0,
+mariadb,sakila,--replace,ghostdump,masked,,0,0,0,3347432,47273,0.04,
+mariadb,sakila,--replace,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,1,0,3347432,47273,0.04,
+mariadb,sakila,--skip-quote-names,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3345794,47273,0.0,
+mariadb,sakila,--skip-quote-names,ghostdump,masked,,0,0,0,3345794,47273,0.07,
+mariadb,sakila,--skip-quote-names,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3345794,47273,0.16,
+mariadb,sakila,--compatible=ansi,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3345063,47273,0.0,
+mariadb,sakila,--compatible=ansi,ghostdump,masked,,0,0,0,3345063,47273,0.06,
+mariadb,sakila,--compatible=ansi,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3345063,47273,0.22,
+mariadb,sakila,--compact,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3340407,47273,0.0,
+mariadb,sakila,--compact,ghostdump,masked,,0,0,0,3340407,47273,0.04,
+mariadb,sakila,--compact,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,6,0,3340407,47273,0.17,
+mariadb,sakila,--no-create-info --complete-insert,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3320857,47273,0.0,
+mariadb,sakila,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,3320857,47273,0.05,
+mariadb,sakila,--no-create-info --complete-insert,first-paper,altered,"6 table(s): city, country, film",6,1,0,3320857,47273,0.12,
+mariadb,sakila,--no-create-info,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,3319451,47273,0.01,
+mariadb,sakila,--no-create-info,ghostdump,refused,"error: table `actor` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 24 of th",0,0,65,3319451,47273,0.0,
+mariadb,sakila,--no-create-info,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",6,1,0,3319451,47273,0.15,
+mariadb,chinook,default,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,486752,15607,0.0,
+mariadb,chinook,default,ghostdump,masked,,0,0,0,486752,15607,0.02,
+mariadb,chinook,default,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,486752,15607,0.04,
+mariadb,chinook,--complete-insert,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,487523,15607,0.01,
+mariadb,chinook,--complete-insert,ghostdump,masked,,0,0,0,487523,15607,0.02,
+mariadb,chinook,--complete-insert,first-paper,altered,"4 table(s): Album, Artist, Employee",4,108,0,487523,15607,0.04,
+mariadb,chinook,--skip-extended-insert,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,992348,15607,0.0,
+mariadb,chinook,--skip-extended-insert,ghostdump,masked,,0,0,0,992348,15607,0.03,
+mariadb,chinook,--skip-extended-insert,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,114,0,992348,15607,0.08,
+mariadb,chinook,--hex-blob,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,486752,15607,0.0,
+mariadb,chinook,--hex-blob,ghostdump,masked,,0,0,0,486752,15607,0.01,
+mariadb,chinook,--hex-blob,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,486752,15607,0.04,
+mariadb,chinook,--insert-ignore,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,486829,15607,0.0,
+mariadb,chinook,--insert-ignore,ghostdump,masked,,0,0,0,486829,15607,0.02,
+mariadb,chinook,--insert-ignore,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,486829,15607,0.02,
+mariadb,chinook,--replace,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,486763,15607,0.0,
+mariadb,chinook,--replace,ghostdump,masked,,0,0,0,486763,15607,0.01,
+mariadb,chinook,--replace,first-paper,leak,313 value(s) in the text,11,38,0,486763,15607,0.01,
+mariadb,chinook,--skip-quote-names,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,486346,15607,0.0,
+mariadb,chinook,--skip-quote-names,ghostdump,masked,,0,0,0,486346,15607,0.01,
+mariadb,chinook,--skip-quote-names,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,486346,15607,0.02,
+mariadb,chinook,--compatible=ansi,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,485616,15607,0.0,
+mariadb,chinook,--compatible=ansi,ghostdump,masked,,0,0,0,485616,15607,0.01,
+mariadb,chinook,--compatible=ansi,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,485616,15607,0.04,
+mariadb,chinook,--compact,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,482511,15607,0.0,
+mariadb,chinook,--compact,ghostdump,masked,,0,0,0,482511,15607,0.01,
+mariadb,chinook,--compact,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,482511,15607,0.05,
+mariadb,chinook,--no-create-info --complete-insert,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,477372,15607,0.0,
+mariadb,chinook,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,477372,15607,0.02,
+mariadb,chinook,--no-create-info --complete-insert,first-paper,altered,"4 table(s): Album, Artist, Employee",4,108,0,477372,15607,0.02,
+mariadb,chinook,--no-create-info,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,476601,15607,0.0,
+mariadb,chinook,--no-create-info,ghostdump,refused,"error: table `Customer` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 666 o",0,0,65,476601,15607,0.01,
+mariadb,chinook,--no-create-info,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",4,108,0,476601,15607,0.04,
+mariadb,northwind,default,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,74142,511,0.0,
+mariadb,northwind,default,ghostdump,masked,,0,0,0,74142,511,0.01,
+mariadb,northwind,default,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,74142,511,0.01,
+mariadb,northwind,--complete-insert,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,76653,511,0.0,
+mariadb,northwind,--complete-insert,ghostdump,masked,,0,0,0,76653,511,0.01,
+mariadb,northwind,--complete-insert,first-paper,altered,"7 table(s): inventory_transactions, invoices, order_details",7,1,0,76653,511,0.02,
+mariadb,northwind,--skip-extended-insert,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,91606,511,0.0,
+mariadb,northwind,--skip-extended-insert,ghostdump,masked,,0,0,0,91606,511,0.01,
+mariadb,northwind,--skip-extended-insert,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,91606,511,0.01,
+mariadb,northwind,--hex-blob,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,74142,511,0.0,
+mariadb,northwind,--hex-blob,ghostdump,masked,,0,0,0,74142,511,0.0,
+mariadb,northwind,--hex-blob,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,74142,511,0.01,
+mariadb,northwind,--insert-ignore,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,74282,511,0.0,
+mariadb,northwind,--insert-ignore,ghostdump,masked,,0,0,0,74282,511,0.01,
+mariadb,northwind,--insert-ignore,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,74282,511,0.01,
+mariadb,northwind,--replace,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,74162,511,0.0,
+mariadb,northwind,--replace,ghostdump,masked,,0,0,0,74162,511,0.01,
+mariadb,northwind,--replace,first-paper,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,1,0,74162,511,0.01,
+mariadb,northwind,--compatible=ansi,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,72184,511,0.0,
+mariadb,northwind,--compatible=ansi,ghostdump,masked,,0,0,0,72184,511,0.0,
+mariadb,northwind,--compatible=ansi,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,72184,511,0.01,
+mariadb,northwind,--compact,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,66773,511,0.0,
+mariadb,northwind,--compact,ghostdump,masked,,0,0,0,66773,511,0.0,
+mariadb,northwind,--compact,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,7,0,66773,511,0.01,
+mariadb,northwind,--no-create-info --complete-insert,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,55659,511,0.0,
+mariadb,northwind,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,55659,511,0.01,
+mariadb,northwind,--no-create-info --complete-insert,first-paper,altered,"7 table(s): inventory_transactions, invoices, order_details",7,1,0,55659,511,0.01,
+mariadb,northwind,--no-create-info,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,53148,511,0.0,
+mariadb,northwind,--no-create-info,ghostdump,refused,"error: table `customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 24 o",0,0,65,53148,511,0.0,
+mariadb,northwind,--no-create-info,first-paper,leak,"customers.address (29 values), customers.company (29 values), customers.first_name (28 values)",7,1,0,53148,511,0.01,
+mariadb,dellstore,default,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7864171,172716,0.01,0
+mariadb,dellstore,default,ghostdump,masked,,0,0,0,7864171,172716,0.29,7
+mariadb,dellstore,default,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7864171,172716,0.44,5
+mariadb,dellstore,--complete-insert,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7865528,172716,0.01,0
+mariadb,dellstore,--complete-insert,ghostdump,masked,,0,0,0,7865528,172716,0.32,7
+mariadb,dellstore,--complete-insert,first-paper,masked,,0,1,0,7865528,172716,0.37,5
+mariadb,dellstore,--skip-extended-insert,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,13232362,172716,0.01,0
+mariadb,dellstore,--skip-extended-insert,ghostdump,masked,,0,0,0,13232362,172716,0.35,7
+mariadb,dellstore,--skip-extended-insert,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,13232362,172716,0.67,5
+mariadb,dellstore,--hex-blob,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7864171,172716,0.0,0
+mariadb,dellstore,--hex-blob,ghostdump,masked,,0,0,0,7864171,172716,0.19,7
+mariadb,dellstore,--hex-blob,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7864171,172716,0.31,5
+mariadb,dellstore,--insert-ignore,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7864255,172716,0.0,0
+mariadb,dellstore,--insert-ignore,ghostdump,masked,,0,0,0,7864255,172716,0.23,7
+mariadb,dellstore,--insert-ignore,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7864255,172716,0.28,5
+mariadb,dellstore,--replace,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7864183,172716,0.0,0
+mariadb,dellstore,--replace,ghostdump,masked,,0,0,0,7864183,172716,0.12,7
+mariadb,dellstore,--replace,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7864183,172716,0.19,5
+mariadb,dellstore,--skip-quote-names,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7863899,172716,0.01,0
+mariadb,dellstore,--skip-quote-names,ghostdump,masked,,0,0,0,7863899,172716,0.18,7
+mariadb,dellstore,--skip-quote-names,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7863899,172716,0.36,5
+mariadb,dellstore,--compatible=ansi,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7863149,172716,0.01,0
+mariadb,dellstore,--compatible=ansi,ghostdump,masked,,0,0,0,7863149,172716,0.18,7
+mariadb,dellstore,--compatible=ansi,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7863149,172716,0.4,5
+mariadb,dellstore,--compact,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7860690,172716,0.0,0
+mariadb,dellstore,--compact,ghostdump,masked,,0,0,0,7860690,172716,0.17,7
+mariadb,dellstore,--compact,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7860690,172716,0.32,5
+mariadb,dellstore,--no-create-info --complete-insert,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7859910,172716,0.0,0
+mariadb,dellstore,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,7859910,172716,0.21,7
+mariadb,dellstore,--no-create-info --complete-insert,first-paper,masked,,0,1,0,7859910,172716,0.34,5
+mariadb,dellstore,--no-create-info,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,7858553,172716,0.01,0
+mariadb,dellstore,--no-create-info,ghostdump,refused,"error: table `customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 6041",0,0,65,7858553,172716,0.02,3
+mariadb,dellstore,--no-create-info,first-paper,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,1,0,7858553,172716,0.32,5
+mariadb,adventureworks,default,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82847869,696718,0.02,0
+mariadb,adventureworks,default,ghostdump,masked,,0,0,0,82847869,696718,0.95,11
+mariadb,adventureworks,default,first-paper,leak,104803 value(s) in the text,70,6,0,82847869,696718,2.12,5
+mariadb,adventureworks,--complete-insert,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82866502,696718,0.03,0
+mariadb,adventureworks,--complete-insert,ghostdump,masked,,0,0,0,82866502,696718,1.01,11
+mariadb,adventureworks,--complete-insert,first-paper,altered,"70 table(s): address, addresstype, awbuildversion",70,6,0,82866502,696718,2.55,5
+mariadb,adventureworks,--skip-extended-insert,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,109392406,696718,0.07,0
+mariadb,adventureworks,--skip-extended-insert,ghostdump,masked,,0,0,0,109392406,696718,1.89,11
+mariadb,adventureworks,--skip-extended-insert,first-paper,leak,"address.AddressLine1 (510 values), address.AddressLine2 (29 values), address.PostalCode (157 values)",70,7,0,109392406,696718,3.98,5
+mariadb,adventureworks,--hex-blob,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,88613129,696718,0.03,0
+mariadb,adventureworks,--hex-blob,ghostdump,masked,,0,0,0,88613129,696718,1.18,11
+mariadb,adventureworks,--hex-blob,first-paper,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",39,1,0,88613129,696718,3.0,5
+mariadb,adventureworks,--insert-ignore,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82848821,696718,0.03,0
+mariadb,adventureworks,--insert-ignore,ghostdump,masked,,0,0,0,82848821,696718,0.9,11
+mariadb,adventureworks,--insert-ignore,first-paper,leak,104803 value(s) in the text,70,6,0,82848821,696718,3.35,5
+mariadb,adventureworks,--replace,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82848005,696718,0.03,0
+mariadb,adventureworks,--replace,ghostdump,masked,,0,0,0,82848005,696718,0.92,11
+mariadb,adventureworks,--replace,first-paper,leak,104803 value(s) in the text,70,6,0,82848005,696718,1.56,5
+mariadb,adventureworks,--compatible=ansi,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82842219,696718,0.03,0
+mariadb,adventureworks,--compatible=ansi,ghostdump,masked,,0,0,0,82842219,696718,1.19,11
+mariadb,adventureworks,--compatible=ansi,first-paper,leak,104803 value(s) in the text,70,6,0,82842219,696718,2.64,5
+mariadb,adventureworks,--compact,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82825247,696718,0.05,0
+mariadb,adventureworks,--compact,ghostdump,masked,,0,0,0,82825247,696718,0.94,11
+mariadb,adventureworks,--compact,first-paper,leak,104803 value(s) in the text,70,6,0,82825247,696718,3.1,5
+mariadb,adventureworks,--no-create-info --complete-insert,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82817062,696718,0.03,0
+mariadb,adventureworks,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,82817062,696718,1.22,11
+mariadb,adventureworks,--no-create-info --complete-insert,first-paper,altered,"69 table(s): address, addresstype, awbuildversion",69,6,0,82817062,696718,2.88,5
+mariadb,adventureworks,--no-create-info,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,82798429,696718,0.02,0
+mariadb,adventureworks,--no-create-info,ghostdump,refused,"error: table `address` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 24 of ",0,0,65,82798429,696718,0.0,7
+mariadb,adventureworks,--no-create-info,first-paper,leak,104803 value(s) in the text,69,6,0,82798429,696718,3.54,5
+mariadb,employees,default,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172294866,3919015,0.06,
+mariadb,employees,default,ghostdump,masked,,0,0,0,172294866,3919015,2.35,
+mariadb,employees,default,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172294866,3919015,5.34,
+mariadb,employees,--complete-insert,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172302910,3919015,0.08,
+mariadb,employees,--complete-insert,ghostdump,masked,,0,0,0,172302910,3919015,2.87,
+mariadb,employees,--complete-insert,first-paper,masked,,0,1,0,172302910,3919015,4.92,
+mariadb,employees,--skip-extended-insert,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,289273825,3919015,0.17,
+mariadb,employees,--skip-extended-insert,ghostdump,masked,,0,0,0,289273825,3919015,5.56,
+mariadb,employees,--skip-extended-insert,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,289273825,3919015,13.92,
+mariadb,employees,--hex-blob,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172294866,3919015,0.07,
+mariadb,employees,--hex-blob,ghostdump,masked,,0,0,0,172294866,3919015,4.13,
+mariadb,employees,--hex-blob,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172294866,3919015,9.22,
+mariadb,employees,--insert-ignore,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172296042,3919015,0.11,
+mariadb,employees,--insert-ignore,ghostdump,masked,,0,0,0,172296042,3919015,3.43,
+mariadb,employees,--insert-ignore,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172296042,3919015,8.97,
+mariadb,employees,--replace,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172295034,3919015,0.12,
+mariadb,employees,--replace,ghostdump,masked,,0,0,0,172295034,3919015,6.34,
+mariadb,employees,--replace,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172295034,3919015,5.19,
+mariadb,employees,--skip-quote-names,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172294222,3919015,0.17,
+mariadb,employees,--skip-quote-names,ghostdump,masked,,0,0,0,172294222,3919015,4.62,
+mariadb,employees,--skip-quote-names,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172294222,3919015,9.68,
+mariadb,employees,--compatible=ansi,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172293871,3919015,0.12,
+mariadb,employees,--compatible=ansi,ghostdump,masked,,0,0,0,172293871,3919015,5.8,
+mariadb,employees,--compatible=ansi,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172293871,3919015,10.76,
+mariadb,employees,--compact,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172291459,3919015,0.09,
+mariadb,employees,--compact,ghostdump,masked,,0,0,0,172291459,3919015,3.26,
+mariadb,employees,--compact,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172291459,3919015,10.66,
+mariadb,employees,--no-create-info --complete-insert,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172296118,3919015,0.11,
+mariadb,employees,--no-create-info --complete-insert,ghostdump,masked,,0,0,0,172296118,3919015,6.26,
+mariadb,employees,--no-create-info --complete-insert,first-paper,masked,,0,1,0,172296118,3919015,7.2,
+mariadb,employees,--no-create-info,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172288074,3919015,0.09,
+mariadb,employees,--no-create-info,ghostdump,refused,"error: table `employees` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 3317",0,0,65,172288074,3919015,0.23,
+mariadb,employees,--no-create-info,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,172288074,3919015,6.32,
+sqlite,sakila,.dump,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4889605,46273,0.01,
+sqlite,sakila,.dump,ghostdump,masked,,0,0,0,4889605,46273,0.14,
+sqlite,sakila,.dump,first-paper,leak,1951 value(s) in the text,16,1,0,4889605,46273,0.22,
+sqlite,sakila,.dump --preserve-rowids,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,5155333,46273,0.01,
+sqlite,sakila,.dump --preserve-rowids,ghostdump,masked,,0,0,0,5155333,46273,0.29,
+sqlite,sakila,.dump --preserve-rowids,first-paper,leak,1951 value(s) in the text,16,1,0,5155333,46273,0.33,
+sqlite,sakila,.dump --newlines,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4889605,46273,0.0,
+sqlite,sakila,.dump --newlines,ghostdump,masked,,0,0,0,4889605,46273,0.08,
+sqlite,sakila,.dump --newlines,first-paper,leak,1951 value(s) in the text,16,1,0,4889605,46273,0.31,
+sqlite,sakila,.dump --data-only,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,4874306,46273,0.0,
+sqlite,sakila,.dump --data-only,ghostdump,refused,"error: table `actor` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 1 of the",0,0,65,4874306,46273,0.01,
+sqlite,sakila,.dump --data-only,first-paper,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",7,0,0,4874306,46273,0.21,
+sqlite,chinook,.dump,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,1034715,15607,0.0,
+sqlite,chinook,.dump,ghostdump,masked,,0,0,0,1034715,15607,0.04,
+sqlite,chinook,.dump,first-paper,leak,313 value(s) in the text,11,2,0,1034715,15607,0.11,
+sqlite,chinook,.dump --preserve-rowids,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,1303773,15607,0.01,
+sqlite,chinook,.dump --preserve-rowids,ghostdump,masked,,0,0,0,1303773,15607,0.05,
+sqlite,chinook,.dump --preserve-rowids,first-paper,leak,313 value(s) in the text,11,2,0,1303773,15607,0.12,
+sqlite,chinook,.dump --newlines,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,1034715,15607,0.0,
+sqlite,chinook,.dump --newlines,ghostdump,masked,,0,0,0,1034715,15607,0.07,
+sqlite,chinook,.dump --newlines,first-paper,leak,313 value(s) in the text,11,2,0,1034715,15607,0.07,
+sqlite,chinook,.dump --data-only,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,1029775,15607,0.0,
+sqlite,chinook,.dump --data-only,ghostdump,refused,"error: table `Customer` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 623 o",0,0,65,1029775,15607,0.0,
+sqlite,chinook,.dump --data-only,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",6,0,0,1029775,15607,0.09,
+sqlite,northwind,.dump,none,leak,"Customers.Address (91 values), Customers.ContactName (93 values), Customers.Fax (69 values)",0,0,0,781658,3310,0.01,
+sqlite,northwind,.dump,ghostdump,masked,,0,0,0,781658,3310,0.01,
+sqlite,northwind,.dump,first-paper,leak,381 value(s) in the text,13,38,0,781658,3310,0.03,
+sqlite,northwind,.dump --preserve-rowids,none,leak,"Customers.Address (91 values), Customers.ContactName (93 values), Customers.Fax (69 values)",0,0,0,919946,3310,0.0,
+sqlite,northwind,.dump --preserve-rowids,ghostdump,masked,,0,0,0,919946,3310,0.04,
+sqlite,northwind,.dump --preserve-rowids,first-paper,leak,218 value(s) in the text,13,38,0,919946,3310,0.05,
+sqlite,northwind,.dump --newlines,none,leak,"Customers.Address (91 values), Customers.ContactName (93 values), Customers.Fax (69 values)",0,0,0,781394,3310,0.0,
+sqlite,northwind,.dump --newlines,ghostdump,masked,,0,0,0,781394,3310,0.02,
+sqlite,northwind,.dump --newlines,first-paper,leak,381 value(s) in the text,13,18,0,781394,3310,0.03,
+sqlite,northwind,.dump --data-only,none,leak,"Customers.Address (91 values), Customers.ContactName (93 values), Customers.Fax (69 values)",0,0,0,770401,3310,0.0,
+sqlite,northwind,.dump --data-only,ghostdump,refused,"error: table `Customers` has rules, but its INSERT has no column list, and no CREATE TABLE for it comes earlier in the dump, so the rules cannot be matched to values. Dump it with its schema, or with column names (mysqldump --complete-insert, pg_dump --column-inserts), or remove its rules (line 9 of",0,0,65,770401,3310,0.0,
+sqlite,northwind,.dump --data-only,first-paper,leak,"Customers.Address (91 values), Customers.ContactName (93 values), Customers.Fax (29 values)",10,24,0,770401,3310,0.02,

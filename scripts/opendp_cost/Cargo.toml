@@ -1,0 +1,14 @@
+[package]
+name = "opendp-cost"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Times one noisy value of OpenDP's Laplace mechanism and of GhostDump's exact sampler"
+
+[dependencies]
+ghostdump = { path = "../.." }
+opendp = { version = "=0.16.0", default-features = false, features = ["contrib"] }
+rand = "0.8"
+
+# Not part of GhostDump's workspace.
+[workspace]

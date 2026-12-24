@@ -1,0 +1,52 @@
+cff-version: 1.2.0
+title: "GhostDump: streaming anonymization of SQL dumps"
+message: "If you use GhostDump, please cite the article below. To name the exact version you used, add its commit."
+type: software
+abstract: >-
+  A command-line tool, written in Rust, that masks SQL dumps as a stream, with
+  rules per column: keyed pseudonyms, generated values and local differential
+  privacy. It reads the dump as the client that loads it does, and stops when it
+  cannot apply the rules with certainty.
+authors:
+  - given-names: Carlos Eduardo
+    family-names: Pinheiro da Silva
+    affiliation: Instituto Federal de Alagoas
+    orcid: "https://orcid.org/0009-0007-2007-2158"
+repository-code: "https://github.com/cadu0000/ghostdump"
+license:
+  - MIT
+  - Apache-2.0
+keywords:
+  - data anonymization
+  - differential privacy
+  - databases
+  - SQL
+  - LGPD
+preferred-citation:
+  type: conference-paper
+  title: "Anonimização de Dumps SQL com Memória Constante via Arquitetura em Streaming"
+  authors:
+    - given-names: Carlos Eduardo
+      family-names: Pinheiro da Silva
+      affiliation: Instituto Federal de Alagoas
+      orcid: "https://orcid.org/0009-0007-2007-2158"
+    - given-names: Tarsis
+      family-names: Marinho de Souza
+      affiliation: Instituto Federal de Alagoas
+    - given-names: Anderson
+      family-names: Felinto Barbosa
+      affiliation: Instituto Federal de Alagoas
+  collection-title: "Anais do LIII Seminário Integrado de Software e Hardware (SEMISH 2026)"
+  conference:
+    name: "Seminário Integrado de Software e Hardware (SEMISH 2026)"
+    city: Gramado
+    region: RS
+    country: BR
+  publisher:
+    name: Sociedade Brasileira de Computação
+  year: 2026
+  start: 74
+  end: 83
+  doi: 10.5753/semish.2026.23734
+  languages:
+    - pt

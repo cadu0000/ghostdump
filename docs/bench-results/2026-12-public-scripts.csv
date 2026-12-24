@@ -1,0 +1,73 @@
+dbms,database,layout,tool,outcome,why,tables_changed,load_errors,exit,bytes,rows,seconds,messages
+postgres,sakila,published,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,2712020,46273,0.0,
+postgres,sakila,published,ghostdump,refused,"error: the dump sets standard_conforming_strings to off (or to a value GhostDump does not read): backslashes would then escape quotes in '...' strings, which GhostDump reads as standard strings, so a row could be misread. Dump with standard_conforming_strings on, as pg_dump does (line 6 of the input",0,0,65,2712020,46273,0.0,
+postgres,sakila,published,first-paper,altered,"4 table(s): address, city, country",4,6,0,2712020,46273,0.1,
+postgres,sakila,"published, with INSERT",none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,8013879,46273,0.0,
+postgres,sakila,"published, with INSERT",ghostdump,refused,"error: the dump sets standard_conforming_strings to off (or to a value GhostDump does not read): backslashes would then escape quotes in '...' strings, which GhostDump reads as standard strings, so a row could be misread. Dump with standard_conforming_strings on, as pg_dump does (line 6 of the input",0,0,65,8013879,46273,0.0,
+postgres,sakila,"published, with INSERT",first-paper,altered,"11 table(s): address, city, country",11,7,0,8013879,46273,0.66,
+postgres,chinook,published,none,leak,"customer.address (59 values), customer.email (59 values), customer.fax (12 values)",0,0,0,600200,15607,0.0,
+postgres,chinook,published,ghostdump,masked,,0,0,0,600200,15607,0.04,
+postgres,chinook,published,first-paper,altered,"11 table(s): album, artist, customer",11,2,0,600200,15607,0.05,
+postgres,northwind,published,none,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (69 values)",0,0,0,349810,3362,0.0,
+postgres,northwind,published,ghostdump,masked,,0,0,0,349810,3362,0.02,
+postgres,northwind,published,first-paper,leak,"customers.address (91 values), customers.contact_name (91 values), customers.fax (29 values)",5,26,0,349810,3362,0.02,
+postgres,dellstore,published,none,leak,"customers.address1 (20000 values), customers.creditcard (20000 values), customers.creditcardexpiration (60 values)",0,0,0,6661667,172716,0.01,
+postgres,dellstore,published,ghostdump,refused,"error: the dump sets its encoding to `LATIN1`; with rules, GhostDump reads only UTF-8 dumps: names and values in another encoding would not match the rules, and generated text would be written in UTF-8. Dump again in UTF-8 (pg_dump -E UTF8, mysqldump --default-character-set=utf8mb4) (line 5 of the i",0,0,65,6661667,172716,0.0,
+postgres,dellstore,published,first-paper,altered,1 table(s): products,1,2,0,6661667,172716,0.26,
+postgres,adventureworks,published,none,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,0,0,188984,759240,0.0,
+postgres,adventureworks,published,ghostdump,refused,"error: the dump runs the client command `\pset`, which GhostDump does not read: client commands can hold data or change how the rest of the dump is read (variables, other files, another delimiter). Remove it, or run without rules (line 50 of the input)",0,0,65,188984,759240,0.0,
+postgres,adventureworks,published,first-paper,leak,"humanresources.employee.birthdate (275 values), humanresources.employee.loginid (290 values), humanresources.employee.nationalidnumber (290 values)",0,2,0,188984,759240,0.02,
+postgres,employees,published,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172288367,3919015,0.06,0
+postgres,employees,published,ghostdump,masked,,0,0,0,172288367,3919015,2.14,7
+postgres,employees,published,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172288367,3919015,4.65,5
+mysql,sakila,published,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,9133672,47273,0.01,
+mysql,sakila,published,ghostdump,masked,,0,0,0,9133672,47273,0.15,
+mysql,sakila,published,first-paper,altered,"10 table(s): city, country, film",10,44137,0,9133672,47273,0.39,
+mysql,chinook,published,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,600574,15607,0.0,
+mysql,chinook,published,ghostdump,masked,,0,0,0,600574,15607,0.01,
+mysql,chinook,published,first-paper,altered,"11 table(s): Album, Artist, Customer",11,45,0,600574,15607,0.03,
+mysql,northwind,published,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,170694,511,0.0,
+mysql,northwind,published,ghostdump,masked,,0,0,0,170694,511,0.01,
+mysql,northwind,published,first-paper,altered,"20 table(s): customers, employee_privileges, employees",20,299,0,170694,511,0.02,
+mysql,employees,published,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,4193,3919015,0.0,
+mysql,employees,published,ghostdump,refused,"error: the dump runs the client command `source`, which GhostDump does not read: client commands can hold data or change how the rest of the dump is read (variables, other files, another delimiter). Remove it, or run without rules (line 113 of the input)",0,0,65,4193,3919015,0.0,
+mysql,employees,published,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,4193,3919015,0.01,
+mysql,employees,"published, files in place",none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172289934,3919015,0.06,
+mysql,employees,"published, files in place",ghostdump,masked,,0,0,0,172289934,3919015,2.03,
+mysql,employees,"published, files in place",first-paper,leak,6825 value(s) in the text,6,1,0,172289934,3919015,5.68,
+mysql,dellstore,published,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,26019541,172716,0.01,0
+mysql,dellstore,published,ghostdump,masked,,0,0,0,26019541,172716,0.39,7
+mysql,dellstore,published,first-paper,masked,,0,1,0,26019541,172716,0.86,5
+mysql,adventureworks,published,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,89537364,696718,0.03,0
+mysql,adventureworks,published,ghostdump,masked,,0,0,0,89537364,696718,1.17,11
+mysql,adventureworks,published,first-paper,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",40,1,0,89537364,696718,2.22,5
+mariadb,sakila,published,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",0,0,0,9133672,47273,0.01,
+mariadb,sakila,published,ghostdump,masked,,0,0,0,9133672,47273,0.14,
+mariadb,sakila,published,first-paper,altered,"10 table(s): city, country, film",10,44137,0,9133672,47273,0.37,
+mariadb,chinook,published,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,600574,15607,0.0,
+mariadb,chinook,published,ghostdump,masked,,0,0,0,600574,15607,0.01,
+mariadb,chinook,published,first-paper,altered,"11 table(s): Album, Artist, Customer",11,46,0,600574,15607,0.07,
+mariadb,northwind,published,none,leak,"customers.address (29 values), customers.business_phone (1 values), customers.company (29 values)",0,0,0,170694,511,0.0,
+mariadb,northwind,published,ghostdump,masked,,0,0,0,170694,511,0.01,
+mariadb,northwind,published,first-paper,altered,"20 table(s): customers, employee_privileges, employees",20,299,0,170694,511,0.01,
+mariadb,employees,published,none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,4193,3919015,0.0,
+mariadb,employees,published,ghostdump,refused,"error: the dump runs the client command `source`, which GhostDump does not read: client commands can hold data or change how the rest of the dump is read (variables, other files, another delimiter). Remove it, or run without rules (line 113 of the input)",0,0,65,4193,3919015,0.01,
+mariadb,employees,published,first-paper,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,1,0,4193,3919015,0.01,
+mariadb,employees,"published, files in place",none,leak,"employees.birth_date (4750 values), employees.first_name (1275 values), employees.last_name (1637 values)",0,0,0,172289934,3919015,0.06,
+mariadb,employees,"published, files in place",ghostdump,masked,,0,0,0,172289934,3919015,1.94,
+mariadb,employees,"published, files in place",first-paper,leak,6825 value(s) in the text,6,1,0,172289934,3919015,4.3,
+mariadb,dellstore,published,none,leak,"customers.ADDRESS1 (20000 values), customers.CREDITCARD (20000 values), customers.CREDITCARDEXPIRATION (60 values)",0,0,0,26019541,172716,0.02,0
+mariadb,dellstore,published,ghostdump,masked,,0,0,0,26019541,172716,0.41,7
+mariadb,dellstore,published,first-paper,masked,,0,1,0,26019541,172716,1.13,5
+mariadb,adventureworks,published,none,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",0,0,0,89537364,696718,0.04,0
+mariadb,adventureworks,published,ghostdump,masked,,0,0,0,89537364,696718,1.05,11
+mariadb,adventureworks,published,first-paper,leak,"address.AddressLine1 (13572 values), address.AddressLine2 (195 values), address.PostalCode (661 values)",40,1,0,89537364,696718,2.99,5
+sqlite,sakila,published,none,leak,"actor.first_name (128 values), actor.last_name (121 values), address.address (603 values)",15,0,0,8549949,46273,0.0,
+sqlite,sakila,published,ghostdump,leak,1 value(s) in the text,15,0,0,8549949,46273,0.26,
+sqlite,sakila,published,first-paper,leak,1 value(s) in the text,15,0,0,8549949,46273,0.6,
+sqlite,chinook,published,none,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",0,0,0,595545,15607,0.0,
+sqlite,chinook,published,ghostdump,masked,,0,0,0,595545,15607,0.01,
+sqlite,chinook,published,first-paper,leak,"Customer.Address (59 values), Customer.Email (59 values), Customer.Fax (12 values)",6,0,0,595545,15607,0.06,
+sqlite,northwind,published,none,leak,"Customers.Address (91 values), Customers.ContactName (93 values), Customers.Fax (69 values)",0,0,0,905016,3310,0.0,
+sqlite,northwind,published,ghostdump,leak,1 value(s) in the text,0,0,0,905016,3310,0.03,
+sqlite,northwind,published,first-paper,leak,218 value(s) in the text,11,18,0,905016,3310,0.05,
